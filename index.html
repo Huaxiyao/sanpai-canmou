@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>荒野乱斗 排位 BP 速查</title>
+<style>
+  :root {
+    --bg: #EDF0F4;
+    --dot: rgba(21, 23, 28, .11);
+    --card: #FFFFFF;
+    --ink: #15171C;
+    --muted: #596070;
+    --line: #D9DEE7;
+    --dark: #171A21;
+    --ban: #DC2626;
+    --good: #15803D;
+    --accent: #7E22CE;
+    --font: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --num: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", var(--font);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+    background-size: 20px 20px;
+    -webkit-font-smoothing: antialiased;
+    touch-action: manipulation;
+  }
+  button { font: inherit; color: inherit; }
+  img { -webkit-user-drag: none; user-select: none; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 16px 16px calc(28px + env(safe-area-inset-bottom)); }
+
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+  .top h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
+  .top .sub { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .chips { flex: 1 0 100%; display: flex; gap: 8px; padding: 2px 2px 6px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 13px;
+    border-radius: 999px; border: 1.5px solid var(--line); background: var(--card);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .chip img { width: 20px; height: 20px; object-fit: contain; }
+  .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #fff; }
+  .chip:focus-visible { outline-color: var(--c); }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (min-width: 960px) {
+    .wrap { padding: 22px 24px 32px; }
+    /* 宽屏把标题和筛选并成一行，省出来的高度留给结果面板，保证首屏能看全 */
+    .top { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .top h1 { font-size: 26px; white-space: nowrap; }
+    .top .sub { display: none; }
+    .chips { flex: 0 1 auto; justify-content: flex-end; min-width: 0; padding: 0; gap: 6px; }
+    .chip { height: 34px; padding: 0 11px; gap: 5px; font-size: 13px; }
+    .chip img { width: 18px; height: 18px; }
+    .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 480px); gap: 24px; }
+  }
+  @media (max-width: 959px) {
+    /* 窄屏分两屏：地图列表 和 结果。标题和筛选条只属于地图那一屏 */
+    body[data-view="result"] .top,
+    body[data-view="result"] .maps { display: none; }
+    body[data-view="maps"] .result { display: none; }
+  }
+
+  /* 地图按模式成组；地方够宽时两组并排，争取一屏看完 24 张 */
+  .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 20px 16px; align-content: start; }
+  .group-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 800; }
+  .group-head::before { content: ""; width: 5px; height: 18px; border-radius: 3px; background: var(--c); }
+  .group-head img { width: 22px; height: 22px; object-fit: contain; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .map { appearance: none; -webkit-appearance: none; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; }
+  .map .pic {
+    display: block; aspect-ratio: 512 / 779; border-radius: 14px; border: 3px solid transparent;
+    background: #000; overflow: hidden; transition: border-color .12s, transform .12s;
+  }
+  .map .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .map .nm { display: block; margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--muted); transition: color .12s; }
+  .map[aria-pressed="true"] .pic { border-color: var(--c); }
+  .map[aria-pressed="true"] .nm { color: var(--c); font-weight: 800; }
+  .map:active .pic { transform: scale(.96); }
+  .map:focus-visible { outline-color: var(--c); }
+
+  .result {
+    background: var(--card); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
+  }
+  @media (min-width: 960px) { .result { position: sticky; top: 16px; } }
+
+  .back {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 13px 16px; border: 0;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer;
+  }
+  .back svg { width: 18px; height: 18px; flex: none; }
+  @media (min-width: 960px) { .back { display: none; } }
+
+  .head { display: flex; gap: 14px; padding: 12px 16px 14px; background: var(--accent-soft); }
+  .head .thumb { flex: none; width: 72px; aspect-ratio: 512 / 779; border-radius: 10px; background: #000; overflow: hidden; }
+  .head .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .head .meta { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+  .mode {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px 4px 6px;
+    border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
+  }
+  .mode img { width: 16px; height: 16px; object-fit: contain; }
+  .head h2 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -.01em; line-height: 1.15; }
+  .head .battles { display: flex; flex-direction: column; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
+
+  .sec { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+  .sec-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sec-title { font-size: 17px; font-weight: 900; }
+  .sec-note { font-size: 12px; color: var(--muted); }
+  .sec-ban .sec-title { color: var(--ban); }
+
+  .bans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Ban 卡：头像在上，名字、胜率、出场率在下。窄面板里横排会挤成两行，所以不分宽窄统一竖排 */
+  .ban {
+    display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 8px 10px;
+    border-radius: 14px; background: var(--dark); color: #fff;
+  }
+  /* 头像素材大多是 4:3 左右的脸部特写，容器也用 4:3，几乎不用裁 */
+  .ban .face { width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; background: #2A2F3A; overflow: hidden; }
+  .ban .body { min-width: 0; width: 100%; }
+  .ban .nm { font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ban .win { font-family: var(--num); font-size: 18px; font-weight: 700; line-height: 1.1; color: #FDE68A; font-variant-numeric: tabular-nums; }
+  .ban .use { font-size: 11px; line-height: 1.2; color: #A3ADBF; white-space: nowrap; }
+
+  .picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .pick { min-width: 0; padding: 6px 6px 9px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); text-align: center; }
+  .pick .face { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--accent-soft); overflow: hidden; }
+  .face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+  .pick .nm { margin-top: 6px; padding: 0 2px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick .win { margin-top: 3px; font-family: var(--num); font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .pick .win.hi { color: var(--good); }
+  .pick .win.lo { color: var(--muted); }
+
+  .face.no-img { display: grid; place-items: center; background: #E5E9F0; }
+  .face.no-img img { display: none; }
+  .face.no-img::before { content: attr(data-ch); font-size: 22px; font-weight: 900; color: #8590A3; }
+  .unknown .nm, .unknown .name { color: var(--ban); }
+
+  @media (max-width: 480px) {
+    .head { gap: 12px; padding: 12px 14px 14px; }
+  }
+
+  .empty { padding: 12px 14px; border-radius: 14px; background: #FFF7ED; border: 1.5px solid #FED7AA; color: #7C2D12; font-size: 13px; line-height: 1.5; }
+
+  .foot { margin-top: 20px; max-width: 72ch; font-size: 12px; line-height: 1.65; color: var(--muted); }
+  .fatal {
+    margin: 16px; padding: 14px 16px; border-radius: 14px; background: #FEE2E2; color: #7F1D1D;
+    font-size: 14px; line-height: 1.6; white-space: pre-wrap;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ban, .pick { animation: pop .2s ease-out both; animation-delay: calc(var(--i) * 22ms); }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+  }
+</style>
+</head>
+  <body data-view="maps">
+<div class="wrap">
+  <header class="top">
+    <h1>排位 BP 速查</h1>
+    <p class="sub">点你这局的地图，看该 Ban 谁、该拿谁</p>
+    <div class="chips" id="chips" role="group" aria-label="按模式筛选地图"></div>
+  </header>
+
+  <main class="app" id="app">
+    <section class="maps" id="maps" aria-label="排位地图"></section>
+    <section class="result" id="result" aria-live="polite"></section>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+</div>
+<div class="fatal" id="fatal" hidden></div>
+
+<script>
+  // 先把加载阶段的报错记下来，数据文件要是改坏了，页面能说清楚原因
+  // 注意：双击打开时浏览器把每个本地文件当独立来源，脚本的语法错误只会报一句 "Script error."，不给行号
+  window.__errs = [];
+  window.__opaque = false;
+  window.addEventListener("error", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "SCRIPT") { window.__errs.push(t.getAttribute("src") + " 这个文件没找到"); return; }
+    if (!e.message || e.message === "Script error.") { window.__opaque = true; return; }
+    var file = (e.filename || "").split("/").pop();
+    window.__errs.push(e.message + (file ? "（" + file + (e.lineno ? " 第 " + e.lineno + " 行" : "") + "）" : ""));
+  }, true);
+</script>
+<script src="brawlers.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var chipsEl = $("#chips"), mapsEl = $("#maps"), resultEl = $("#result");
+  var fatalEl = $("#fatal"), footEl = $("#foot");
+
+  if (!window.BP_DATA || !window.BP_BRAWLERS) {
+    fatalEl.hidden = false;
+    var detail = window.__errs.filter(Boolean).join("\n");
+    fatalEl.textContent = "数据没加载成功，页面是空的。\n" +
+      (detail ? detail + "\n" : "") +
+      (window.__opaque || !detail
+        ? "data.js 或 brawlers.js 里有语法错误，多半是多了或少了引号、逗号。具体第几行浏览器不告诉，双击「检查数据.bat」能查出来（等于在项目目录运行 node tools/validate.mjs）。"
+        : "检查一下 data.js 和 brawlers.js 还在不在。双击「检查数据.bat」可以自动查。");
+    return;
+  }
+
+  var DATA = window.BP_DATA, BRAWLERS = window.BP_BRAWLERS;
+  // 每个模式一套色：[深色，用于文字和实心块], [浅色，用于底色]。顺序和游戏里模式图标的色相对应
+  var MODE_STYLE = {
+    gem_grab:   ["#7E22CE", "#F1E6FD"],
+    heist:      ["#BE185D", "#FBE3EF"],
+    bounty:     ["#0E7490", "#D6F3F8"],
+    brawl_ball: ["#1D4ED8", "#DEE8FD"],
+    hot_zone:   ["#B91C1C", "#FBE1E1"],
+    knockout:   ["#C2410C", "#FDE6D3"]
+  };
+  var state = { filter: "all", mapId: null };
+  var wide = window.matchMedia("(min-width: 960px)");
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function styleOf(key) {
+    return MODE_STYLE[key] || [(DATA.modes[key] && DATA.modes[key].color) || "#4B5563", "#EEF1F5"];
+  }
+  function modeInfo(key) { return DATA.modes[key] || { name: key, icon: "" }; }
+  function fmt(n) { return Number(n).toLocaleString("zh-CN"); }
+  function findMap(id) {
+    for (var i = 0; i < DATA.maps.length; i++) if (DATA.maps[i].id === id) return DATA.maps[i];
+    return null;
+  }
+
+  // 模式顺序按地图里出现的先后，不写死，下赛季换了也能跟上
+  var modeOrder = [];
+  DATA.maps.forEach(function (m) { if (modeOrder.indexOf(m.mode) < 0) modeOrder.push(m.mode); });
+
+  function iconHtml(key, cls) {
+    var icon = modeInfo(key).icon;
+    return icon ? '<img class="' + cls + '" src="' + esc(icon) + '" alt="">' : "";
+  }
+
+  // ---------- 顶部模式筛选 ----------
+  function renderChips() {
+    var html = '<button class="chip" data-mode="all" style="--c:#15171C" aria-pressed="' + (state.filter === "all") + '">全部</button>';
+    modeOrder.forEach(function (key) {
+      var st = styleOf(key);
+      html += '<button class="chip" data-mode="' + esc(key) + '" style="--c:' + st[0] + '" aria-pressed="' + (state.filter === key) + '">' +
+        iconHtml(key, "") + esc(modeInfo(key).name) + '</button>';
+    });
+    chipsEl.innerHTML = html;
+  }
+
+  // ---------- 地图网格 ----------
+  function visibleMaps() {
+    return DATA.maps.filter(function (m) { return state.filter === "all" || m.mode === state.filter; });
+  }
+  function renderMaps() {
+    var html = "";
+    if (!DATA.maps.length) {
+      mapsEl.innerHTML = '<div class="empty">data.js 里还没有地图。双击「更新数据.bat」抓取，或者手动在 data.js 的 maps 里加一条。</div>';
+      return;
+    }
+    modeOrder.forEach(function (key) {
+      var maps = DATA.maps.filter(function (m) { return m.mode === key; });
+      if (!maps.length || (state.filter !== "all" && state.filter !== key)) return;
+      html += '<div class="group" style="--c:' + styleOf(key)[0] + '">' +
+        '<div class="group-head">' + iconHtml(key, "") + esc(modeInfo(key).name) + '</div><div class="grid">';
+      maps.forEach(function (m) {
+        html += '<button class="map" data-id="' + Number(m.id) + '" aria-pressed="' + (m.id === state.mapId) + '">' +
+          '<span class="pic"><img src="' + esc(m.image) + '" alt="" loading="eager" draggable="false"></span>' +
+          '<span class="nm">' + esc(m.name) + '</span></button>';
+      });
+      html += "</div></div>";
+    });
+    mapsEl.innerHTML = html;
+  }
+
+  // ---------- 结果面板 ----------
+  function heroHtml(name, stats, idx, kind) {
+    var b = BRAWLERS[name], s = stats ? stats[name] : null;
+    var known = !!(b && /^\d+$/.test(b.id));
+    var face = known
+      ? '<div class="face"><img src="assets/brawlers/' + b.id + '.webp" alt="" draggable="false"></div>'
+      : '<div class="face no-img" data-ch="' + esc(String(name).charAt(0)) + '"></div>';
+    var win = s && typeof s.win === "number" ? s.win.toFixed(1) + "%" : "";
+    var use = s && typeof s.use === "number" ? "出场 " + s.use.toFixed(1) + "%" : "";
+    var tone = s ? (s.win >= 56 ? " hi" : s.win < 50 ? " lo" : "") : "";
+    if (kind === "ban") {
+      return '<div class="ban' + (known ? "" : " unknown") + '" style="--i:' + idx + '">' + face +
+        '<div class="body"><div class="nm">' + esc(name) + '</div>' +
+        (win ? '<div class="win">' + win + '</div>' : "") + (use ? '<div class="use">' + use + '</div>' : "") + '</div></div>';
+    }
+    return '<div class="pick' + (known ? "" : " unknown") + '" style="--i:' + idx + '">' + face +
+      '<div class="nm">' + esc(name) + '</div>' + (win ? '<div class="win' + tone + '">' + win + '</div>' : "") + '</div>';
+  }
+  function listHtml(names, stats, kind) {
+    return names.map(function (n, i) { return heroHtml(n, stats, i, kind); }).join("");
+  }
+
+  // 只改选中标记、不重建节点，这样键盘焦点不会丢
+  function syncChips() {
+    chipsEl.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", String(c.dataset.mode === state.filter)); });
+  }
+  function syncMaps() {
+    mapsEl.querySelectorAll(".map").forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.dataset.id) === state.mapId)); });
+  }
+
+  function renderResult() {
+    var map = findMap(state.mapId);
+    var html = "";
+    if (map) {
+      var st = styleOf(map.mode), info = modeInfo(map.mode);
+      var bans = Array.isArray(map.ban) ? map.ban : [], picks = Array.isArray(map.pick) ? map.pick : [];
+      html += '<button class="back" id="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>换一张地图</button>' +
+        '<div class="head"><div class="thumb"><img src="' + esc(map.image) + '" alt="" draggable="false"></div>' +
+        '<div class="meta"><span class="mode">' + iconHtml(map.mode, "") + esc(info.name) + '</span>' +
+        '<h2>' + esc(map.name) + '</h2>' +
+        '<span class="battles"><span>' + (map.battles ? fmt(map.battles) + " 场排位的数据" : "") + '</span>' +
+        (map.dataUpdatedAt ? '<span>更新于 ' + esc(map.dataUpdatedAt) + '</span>' : "") + '</span></div></div>';
+      html += '<div class="sec sec-ban"><div class="sec-head"><span class="sec-title">该 Ban 谁</span><span class="sec-note">钻石以上才有 Ban，每人禁 1 个，队友禁过的就往下换</span></div>';
+      html += bans.length ? '<div class="bans">' + listHtml(bans, map.stats, "ban") + "</div>" : '<div class="empty">这张图还没有 Ban 建议，去 data.js 里给它的 ban 数组填上英雄名。</div>';
+      html += "</div>";
+      html += '<div class="sec"><div class="sec-head"><span class="sec-title">该拿谁</span><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
+      if (map.lowSample) html += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
+      html += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
+      html += "</div>";
+      resultEl.style.setProperty("--accent", st[0]);
+      resultEl.style.setProperty("--accent-soft", st[1]);
+      document.documentElement.style.setProperty("--accent", st[0]);
+    } else {
+      html = ""; // 一张地图都没有时结果面板留空并整块隐藏，提示放在地图区，宽屏窄屏都看得见
+    }
+    resultEl.innerHTML = html;
+    resultEl.hidden = !map;
+  }
+
+  // ---------- 交互 ----------
+  chipsEl.addEventListener("click", function (e) {
+    var chip = e.target.closest(".chip");
+    if (!chip) return;
+    state.filter = chip.dataset.mode;
+    var list = visibleMaps();
+    // 当前选中的地图被筛掉了，就切到筛选结果里的第一张
+    if (!list.some(function (m) { return m.id === state.mapId; })) state.mapId = list.length ? list[0].id : null;
+    syncChips();
+    renderMaps();
+    renderResult();
+  });
+
+  mapsEl.addEventListener("click", function (e) {
+    var btn = e.target.closest(".map");
+    if (!btn) return;
+    state.mapId = Number(btn.dataset.id);
+    syncMaps();
+    renderResult();
+    if (!wide.matches) {
+      document.body.dataset.view = "result";
+      window.scrollTo(0, 0);
+      var back = $("#back");
+      if (back) back.focus({ preventScroll: true });
+    }
+  });
+
+  resultEl.addEventListener("click", function (e) {
+    if (!e.target.closest("#back")) return;
+    document.body.dataset.view = "maps";
+    var cur = mapsEl.querySelector('.map[aria-pressed="true"]');
+    if (cur) cur.focus({ preventScroll: true });
+  });
+
+  // 头像文件丢了就不显示破图，用名字首字顶上
+  document.addEventListener("error", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "IMG") return;
+    var box = t.parentElement;
+    if (!box) return;
+    if (box.classList.contains("face")) {
+      var card = box.parentElement, name = card ? card.querySelector(".nm") : null;
+      box.classList.add("no-img");
+      box.setAttribute("data-ch", name ? name.textContent.charAt(0) : "?");
+    } else {
+      t.style.visibility = "hidden";
+    }
+  }, true);
+
+  // ---------- 启动 ----------
+  state.mapId = DATA.maps.length ? DATA.maps[0].id : null;
+  renderChips();
+  renderMaps();
+  renderResult();
+
+  var counts = DATA.maps.map(function (m) { return m.battles || 0; }).filter(Boolean);
+  footEl.textContent = DATA.maps.length
+    ? "数据来自 " + (DATA.source || "网络统计") + "，" + (DATA.fetchedAt || "") + " 抓取，每张图 " + fmt(Math.min.apply(null, counts)) + " 到 " + fmt(Math.max.apply(null, counts)) + " 场，" + DATA.season + "的 " + DATA.maps.length + " 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。"
+    : "";
+})();
+</script>
+</body>
+</html>
