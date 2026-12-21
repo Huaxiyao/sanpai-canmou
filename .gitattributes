@@ -1,0 +1,4 @@
+# 行尾统一用 LF，换机器克隆不会出现整文件的假差异；Windows 批处理必须 CRLF 才稳
+* text=auto eol=lf
+*.bat text eol=crlf
+*.webp binary
