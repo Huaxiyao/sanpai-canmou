@@ -228,6 +228,8 @@
   .pill i { font-style: normal; margin: 0 2px; color: var(--faint); }
   .pill b { font-family: var(--num); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
   .comps-note { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .legal { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .legal a { color: inherit; text-decoration: underline; }
 
   .empty { padding: 12px 14px; border-radius: var(--r-card); background: #FFF7ED; border: 1.5px solid #FED7AA; color: #7C2D12; font-size: 13px; line-height: 1.5; }
   .sec-ban .empty, .picks-panel .empty { margin-bottom: 10px; }
@@ -650,6 +652,8 @@
       pickHtml += '<div class="sec"><div class="sec-head"><h3 class="sec-title">该拿谁</h3><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
       if (map.lowSample) pickHtml += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
       pickHtml += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
+      // Supercell 粉丝内容政策要求：用了它的素材，页面上要用能看清的字标明这句
+      pickHtml += '<p class="legal">非官方粉丝作品，与 Supercell 无关。This material is unofficial and is not endorsed by Supercell. For more information see Supercell\'s Fan Content Policy: <a href="https://www.supercell.com/fan-content-policy" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a></p>';
       pickHtml += "</div>";
       resultEl.style.setProperty("--accent", st[0]);
       resultEl.style.setProperty("--accent-soft", st[1]);
