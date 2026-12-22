@@ -129,7 +129,7 @@ async function openScreen(startUrl = url) {
     const p = await center(selector, nth);
     if (!p) throw new Error(`点不到 ${selector} 第 ${nth + 1} 个`);
     for (const type of ["mousePressed", "mouseReleased"]) {
-      await cmd("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+      await cmd("Input.dispatchMouseEvent", { type, x: Math.round(p.x), y: Math.round(p.y), button: "left", clickCount: 1 });
     }
     await sleep(150);
   };
@@ -140,6 +140,17 @@ async function openScreen(startUrl = url) {
       await cmd("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, text, unmodifiedText: text });
     }
     await sleep(150);
+  };
+  const wheel = async (x, y, deltaY) => {
+    // 真实滚轮：落在 (x, y) 上，滚 deltaY 像素。等平滑滚动走完再返回。CDP 的坐标必须是整数
+    await cmd("Input.dispatchMouseEvent", { type: "mouseWheel", x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY });
+    let last = -1;
+    for (let i = 0; i < 12; i++) {
+      await sleep(150);
+      const now = await evaluate("[...document.querySelectorAll('*')].reduce((m, e) => Math.max(m, e.scrollTop), 0) * 1e6 + window.scrollY");
+      if (now === last) return;
+      last = now;
+    }
   };
   const health = () =>
     evaluate(`(() => {
@@ -168,7 +179,7 @@ async function openScreen(startUrl = url) {
     })()`);
 
   return {
-    cmd, shot, click, key, health, evaluate, problems, requests,
+    cmd, shot, click, key, wheel, health, evaluate, problems, requests,
     async setSize({ width, height, mobile = false }) {
       await cmd("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
       await cmd("Emulation.setTouchEmulationEnabled", { enabled: mobile });
@@ -208,6 +219,7 @@ async function main() {
 
   // ===== 大屏：1366×768 笔记本、1280×800 桌面、1024×768 平板横屏 =====
   for (const [w, h] of [
+    [1707, 950], // 用户这块屏：2560×1600 @150%，浏览器视口大约这个数
     [1366, 768],
     [1280, 800],
     [1024, 768],
@@ -224,6 +236,10 @@ async function main() {
     check(`${t} 开黑整套拿条数正确`, expected === null || info.comps === expected, `页面 ${info.comps}，数据 ${expected}`);
     check(`${t} 职业 Ban 和常见搭配有显示`, !!info.proBans && !!info.builds, info.proBans ?? "没有职业 Ban");
     check(`${t} 不横向滚动`, !info.hScroll);
+    // 标题栏挤的时候，「全部」会被裁到标题底下（右对齐的行往左溢出）。做一次真实命中测试
+    const hitAll = await s.evaluate(`(() => { const c = document.querySelector('.chip[data-mode="all"]'), r = c.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && hit.closest('.chip') === c; })()`);
+    check(`${t} 「全部」筛选按钮没被挡住`, hitAll);
     const layout = await s.evaluate(`(() => {
       const m = document.querySelector('.maps'), r = document.querySelector('.result'), p = document.querySelector('.picks-panel');
       const mr = m.getBoundingClientRect(), rr = r.getBoundingClientRect(), pr = p.getBoundingClientRect();
@@ -268,13 +284,23 @@ async function main() {
     check(`${t} 点第 3 张足球图，结果跟着换`, info.selected === "绿荫球场" && info.heading === "绿荫球场" && info.picks.length === 8, `Ban ${info.bans.join(" ")}；拿 ${info.picks.join(" ")}`);
     await s.shot(`desktop-${w}-map3`);
 
-    // 键盘：从最后一个筛选按钮 Tab 两次应走到第 2 张地图，回车选中后焦点留在原地
+    // 键盘：从最后一个筛选按钮往后 Tab（宽屏会先经过右上角的日期），走到地图按钮，回车选中后焦点留在原地
+    const nameAt = (i) => s.evaluate(`document.querySelectorAll('.map')[${i}]?.querySelector('.nm').textContent ?? null`);
     await s.click(".chip[data-mode='all']");
     await s.evaluate(`document.querySelectorAll('.chip')[6].focus()`);
-    await s.key("Tab", 9);
-    await s.key("Tab", 9);
-    const focused = await s.evaluate("({ cls: document.activeElement.className, name: document.activeElement.querySelector?.('.nm')?.textContent ?? null })");
-    check(`${t} 键盘 Tab 能走到地图按钮`, focused.cls.includes("map") && focused.name === "宝石要塞", `焦点在「${focused.name}」`);
+    // 焦点搬过去有时比按键慢半拍，按完等到焦点确实换了再判断
+    const tab = async () => {
+      await s.evaluate("document.activeElement.__prev = true");
+      await s.key("Tab", 9);
+      for (let j = 0; j < 12 && await s.evaluate("document.activeElement.__prev === true"); j++) await sleep(100);
+      return s.evaluate("({ cls: document.activeElement.className, name: document.activeElement.querySelector?.('.nm')?.textContent ?? null })");
+    };
+    let focused = null;
+    for (let i = 0; i < 6 && !(focused && focused.cls.includes("map")); i++) focused = await tab();
+    const firstName = await nameAt(0), secondName = await nameAt(1);
+    check(`${t} 键盘 Tab 能走到地图按钮`, !!focused && focused.cls.includes("map") && focused.name === firstName, `焦点在「${focused?.name}」`);
+    const second = await tab();
+    check(`${t} 再按 Tab 走到下一张`, second.name === secondName, `焦点在「${second.name}」`);
     await s.key("Enter", 13);
     info = await s.health();
     check(`${t} 回车能选中，焦点不丢`, info.selected === "宝石要塞" && info.heading === "宝石要塞" && info.focused === "map", `选中「${info.selected}」`);
@@ -285,7 +311,6 @@ async function main() {
 
     // 方向键：在目录里移动并直接选中。宽屏目录两列，上下走 2 格；中等宽度四列，走 4 格
     const cols = w >= 1200 ? 2 : 4;
-    const nameAt = (i) => s.evaluate(`document.querySelectorAll('.map')[${i}]?.querySelector('.nm').textContent ?? null`);
     for (const [k, code, to, label] of [
       ["ArrowDown", 40, 1 + cols, "方向键↓选中下面一张"],
       ["ArrowUp", 38, 1, "方向键↑回到上面一张"],
@@ -303,16 +328,46 @@ async function main() {
       check(`${t} 四套开黑阵容的头像和名字首屏全见`, lastTrio <= h, `第四套名字底部 ${lastTrio.toFixed(0)} / ${h}`);
       const trunc = await s.evaluate("[...document.querySelectorAll('.pick .nm, .pick .cls span')].filter((e) => e.scrollWidth > e.clientWidth).length");
       check(`${t} 推荐列表的名字和职业不截断`, trunc === 0, `${trunc} 处被截`);
-      await s.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
-      await sleep(250);
-      const stick = await s.evaluate(`(() => { const n = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
-        return { scrollY: window.scrollY, maps: n('.maps'), picks: n('.picks-panel') }; })()`);
-      check(`${t} 往下滚时地图目录和推荐面板吸在顶上`, stick.scrollY > 100 && stick.maps >= 4 && stick.picks >= 10, `滚了 ${stick.scrollY}px，目录顶 ${stick.maps}，推荐顶 ${stick.picks}`);
-      await s.shot(`desktop-${w}-scrolled`);
-      await s.evaluate("window.scrollTo(0, 0)");
-      await sleep(150);
+
+      // 宽屏是固定框架：页面不滚，滚轮只滚光标所在的面板，三栏顶边永远对齐
+      const frame = await s.evaluate(`(() => { const q = (s) => document.querySelector(s), r = q('.result').getBoundingClientRect();
+        return { pageOverflow: document.documentElement.scrollHeight - innerHeight, tops: ['.maps', '.result', '.picks-panel'].map((s) => Math.round(q(s).getBoundingClientRect().top)),
+          mid: { left: r.left, width: r.width, top: r.top }, need: q('.result').scrollHeight - q('.result').clientHeight }; })()`);
+      check(`${t} 整页放得下，不用滚页面，三栏顶边对齐`, frame.pageOverflow <= 0 && frame.tops.every((v) => v === frame.tops[0]), `页面溢出 ${frame.pageOverflow}px，三栏顶边 ${frame.tops.join("/")}`);
+      await s.wheel(frame.mid.left + frame.mid.width / 2, frame.mid.top + 200, 160);
+      const mid = await s.evaluate(`(() => { const q = (s) => document.querySelector(s);
+        return { y: window.scrollY, result: q('.result').scrollTop, maps: q('.maps').scrollTop, picks: q('.picks-panel').scrollTop,
+          headTop: Math.round(q('.head').getBoundingClientRect().top), resultTop: Math.round(q('.result').getBoundingClientRect().top) }; })()`);
+      check(`${t} 滚轮在中栏：只滚中栏，页面和左右栏不动，地图名吸在面板顶`,
+        mid.y === 0 && mid.maps === 0 && mid.picks === 0 && (frame.need > 0 ? mid.result > 0 : mid.result === 0) && Math.abs(mid.headTop - mid.resultTop) <= 1,
+        frame.need > 0 ? `中栏内容多出 ${frame.need}px，面板里滚了 ${mid.result}px` : "中栏内容放得下，滚了也不动");
+      await s.shot(`desktop-${w}-mid-scrolled`);
+      await s.evaluate("document.querySelector('.result').scrollTop = 0");
+      const mapsBox = await s.evaluate("(() => { const r = document.querySelector('.maps').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+      await s.wheel(mapsBox.x, mapsBox.y, 160);
+      const maps = await s.evaluate("({ y: window.scrollY, maps: document.querySelector('.maps').scrollTop, result: document.querySelector('.result').scrollTop })");
+      check(`${t} 滚轮在地图目录：只滚目录，页面和中栏不动`, maps.y === 0 && maps.maps > 0 && maps.result === 0, `目录滚了 ${maps.maps}px`);
+      await s.evaluate("document.querySelector('.maps').scrollTop = 0");
+
+      // 数据说明在右上角日期的下拉里
+      await s.click("#data-date summary");
+      let notes = await s.evaluate("({ open: document.getElementById('data-date').open, h: Math.round(document.querySelector('.notes-pop').getBoundingClientRect().height), foot: getComputedStyle(document.querySelector('.foot')).display })");
+      check(`${t} 点右上角日期展开数据说明，页脚不再占位`, notes.open && notes.h > 40 && notes.foot === "none", `说明高 ${notes.h}px`);
+      await s.shot(`desktop-${w}-notes`);
+      await s.click(".top h1");
+      notes = await s.evaluate("document.getElementById('data-date').open");
+      check(`${t} 点别处说明收起`, !notes);
     }
   }
+
+  // ===== 960 是两栏的最窄处：标题 + 7 个筛选 + 日期要放得下，「全部」不能被裁掉 =====
+  await s.setSize({ width: 960, height: 700 });
+  const hdr = await s.evaluate(`(() => { const c = document.querySelector('.chip'), r = c.getBoundingClientRect(), chips = document.querySelector('.chips'), box = chips.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { inBox: r.left >= box.left - 1, hit: !!hit && !!hit.closest('.chip'), clipped: chips.scrollWidth > chips.clientWidth,
+      short: getComputedStyle(document.querySelector('.data-date .short')).display !== 'none' }; })()`);
+  check("960×700 标题栏放得下，「全部」完整可见点得到", hdr.inBox && hdr.hit && !hdr.clipped, `「全部」${hdr.hit ? "点得到" : "被挡住"}，筛选行${hdr.clipped ? "有溢出" : "无溢出"}，日期${hdr.short ? "缩成「数据说明」" : "完整显示"}`);
+  await s.shot("desktop-960-header");
 
   // ===== 手机竖屏 390×844 =====
   await s.setSize({ width: 390, height: 844, mobile: true });
@@ -320,6 +375,7 @@ async function main() {
   check("手机 打开后数据正常", !info.fatal, info.fatal ?? "");
   check("手机 图片全部加载", info.broken.length === 0, `${info.imageCount} 张，破图 ${info.broken.length}`);
   check("手机 默认停在地图列表", info.view === "maps" && info.mapButtons === 24, `视图 ${info.view}，图 ${info.mapButtons}`);
+  check("手机 数据说明放在页脚", !!await s.evaluate("document.querySelector('.foot details summary')?.textContent"), await s.evaluate("document.querySelector('.foot details summary')?.textContent ?? '没有'"));
   check("手机 地图列表不横向滚动", !info.hScroll, `页宽 ${info.scrollW} / 390`);
   const mapBox = await s.evaluate("(() => { const r = document.querySelector('.map .pic').getBoundingClientRect(); return r.width; })()");
   check("手机 地图缩略图够大能认", mapBox >= 72, `缩略图宽 ${mapBox.toFixed(0)}px`);
@@ -473,6 +529,14 @@ async function main() {
   info = await loadBad(syntax);
   check("容错 data.js 多打一个逗号：不白屏，说清原因并指向查行的办法", !!info.fatal && /语法错误/.test(info.fatal) && /检查数据\.bat/.test(info.fatal), (info.fatal ?? "没有提示").split("\n").slice(-1)[0]);
   await b.shot("bad-syntax");
+  // 宽屏平时整页钉死不滚，报错提示必须还在视口里
+  await b.cmd("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+  await b.cmd("Page.navigate", { url: badUrl });
+  await sleep(700);
+  const fatalBox = await b.evaluate("(() => { const f = document.getElementById('fatal'), r = f.getBoundingClientRect(); return { hidden: f.hidden, bottom: Math.round(r.bottom), vh: innerHeight }; })()");
+  check("容错 宽屏下报错提示也在视口里", !fatalBox.hidden && fatalBox.bottom <= fatalBox.vh, `提示底 ${fatalBox.bottom} / ${fatalBox.vh}`);
+  await b.shot("bad-syntax-desktop");
+  await b.setSize({ width: 390, height: 844, mobile: true });
 
   // 把第一个推荐名字写错成"阿勃"，再让第二个英雄的头像文件找不到
   const typo = goodData.replace(/("pick":\s*\[)"博尔特"/, '$1"阿勃"');

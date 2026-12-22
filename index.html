@@ -64,7 +64,20 @@
   .chip img { width: 20px; height: 20px; object-fit: contain; }
   .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #fff; }
   .chip:focus-visible { outline-color: var(--c); }
-  .data-date { display: none; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  /* 右上角日期：点开是「数据从哪来、有多准」。手机上这段放在页脚 */
+  .data-date { display: none; position: relative; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .data-date summary { cursor: pointer; list-style: none; border-radius: 6px; }
+  .data-date summary::-webkit-details-marker { display: none; }
+  .data-date summary::after { content: "›"; display: inline-block; margin-left: 4px; font-size: 14px; line-height: 1; transition: transform .15s; }
+  .data-date[open] summary::after { transform: rotate(90deg); }
+  .data-date summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .notes-pop {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; width: min(460px, 80vw); padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-panel);
+    white-space: normal; line-height: 1.65; cursor: auto;
+  }
+  .notes-pop p { margin: 0; }
+  .notes-pop p + p { margin-top: 6px; }
 
   /* ---------- 手机结果页的吸顶导航：返回 + 三段跳转 ---------- */
   .jump { display: none; }
@@ -254,22 +267,40 @@
     .top { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
     .top h1 { font-size: 26px; white-space: nowrap; }
     .top .sub { display: none; }
-    .chips { flex: 0 1 auto; justify-content: flex-end; min-width: 0; padding: 0; gap: 6px; }
+    /* 筛选行不参与收缩：右对齐的行一旦被压窄，溢出会落在左侧，「全部」就被裁到标题底下点不到。空间不够时让日期缩 */
+    .chips { flex: 0 0 auto; justify-content: flex-start; min-width: 0; padding: 0; gap: 6px; }
     .chip { height: 34px; padding: 0 11px; gap: 5px; font-size: 13px; }
     .chip img { width: 18px; height: 18px; }
     .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 42vw, 520px); gap: 20px; }
     .maps { grid-column: 1; grid-row: 1 / span 2; }
     .result { grid-column: 2; grid-row: 1; }
     .picks-panel { grid-column: 2; grid-row: 2; }
+    .data-date { display: block; flex: 0 1 auto; min-width: 0; }
+    .foot { display: none; }
+  }
+  /* 这个宽度放不下完整日期，缩成「数据说明」 */
+  @media (min-width: 960px) and (max-width: 1099px) {
+    .data-date .full { display: none; }
+    .data-date summary::after { margin-left: 2px; }
+  }
+  @media (min-width: 1100px) {
+    .data-date .short { display: none; }
   }
 
-  /* ================= 宽屏三栏：地图目录 / 当前地图与开黑阵容 / 单人推荐 ================= */
+  /* ================= 宽屏三栏：固定框架，页面不滚，面板内部各自滚 =================
+     三个面板各自吸顶、中栏跟着页面滚的话，滚起来各动各的、顶边错开；所以宽屏把整页钉死 */
   @media (min-width: 1200px) {
-    .app { grid-template-columns: 216px minmax(0, 1fr) 348px; gap: 16px; }
+    html, body { height: 100%; overflow: hidden; }
+    html.is-fatal, html.is-fatal body, html.is-fatal .wrap { height: auto; overflow: visible; }
+    .wrap { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding-bottom: 20px; }
+    .top { flex: none; }
+    .app {
+      flex: 1 1 auto; min-height: 0; align-items: stretch;
+      grid-template-columns: 216px minmax(0, 1fr) 348px; grid-template-rows: minmax(0, 1fr); gap: 16px;
+    }
     .maps { grid-column: 1; grid-row: 1; }
     .result { grid-column: 2; grid-row: 1; }
     .picks-panel { grid-column: 3; grid-row: 1; }
-    .data-date { display: inline; }
 
     /* 模式色的环境光打在面板后面，玻璃才有东西可透；换个模式，整页的光跟着变 */
     body::before {
@@ -279,25 +310,28 @@
     }
     /* 液态玻璃只做面板底层：地图、英雄卡和正文保持实色，保证可读性 */
     .maps, .result, .picks-panel {
-      position: sticky; top: 12px;
       background: rgba(255, 255, 255, .62);
       border: 1px solid rgba(255, 255, 255, .9);
       box-shadow: 0 1px 2px rgba(21, 23, 28, .04), 0 12px 32px rgba(21, 23, 28, .09), inset 0 1px 0 rgba(255, 255, 255, .95);
       backdrop-filter: blur(18px) saturate(1.18);
       -webkit-backdrop-filter: blur(18px) saturate(1.18);
+      scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .22) transparent;
     }
-    .head { background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .72)); }
 
     .maps {
       grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px;
-      max-height: calc(100vh - 80px); overflow-y: auto; overscroll-behavior: contain;
-      scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .18) transparent;
+      min-height: 0; overflow-y: auto;
     }
     .maps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .maps .map .pic { border-width: 2px; border-radius: 10px; }
     .maps .map .nm { font-size: 11px; }
     .maps .group-head { font-size: 13px; margin-bottom: 8px; }
     .maps .group-head img { width: 18px; height: 18px; }
+
+    /* 中栏：内容比面板高时在面板里滚，地图名吸在面板顶部；面板和目录等高，底边对齐 */
+    .result { align-self: stretch; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+    .head { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--accent) 10%, #fff); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 14%, transparent); }
+    .picks-panel { align-self: start; max-height: 100%; overflow-y: auto; }
 
     /* 中栏够宽，四套阵容排成两行；头像最大 78px，再大只是白占高度 */
     .comps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -321,8 +355,8 @@
     .pick .bar { grid-area: bar; margin-top: 2px; }
   }
 
-  /* 矮屏（1366×768 这类笔记本）：整体收紧一档，第一屏多露出一行阵容 */
-  @media (min-width: 1200px) and (max-height: 820px) {
+  /* 中等高度（1707×950 这类笔记本）：中栏收紧一档，内容不用在面板里滚 */
+  @media (min-width: 1200px) and (max-height: 960px) {
     .head { gap: 12px; padding: 10px 16px; }
     .head .thumb { width: 48px; }
     .sec { padding: 12px 16px 14px; }
@@ -333,6 +367,10 @@
     .comps { gap: 6px; }
     .comp { padding: 8px; }
     .trio, .trio-txt { grid-template-columns: minmax(0, 66px) 20px minmax(0, 66px) 20px minmax(0, 66px); }
+  }
+
+  /* 矮屏（1366×768）：推荐列表也收紧 */
+  @media (min-width: 1200px) and (max-height: 820px) {
     .pick { grid-template-columns: 20px 60px minmax(0, 1fr) auto; padding: 5px 12px 5px 8px; }
   }
 
@@ -356,7 +394,7 @@
     <h1>三排参谋</h1>
     <p class="sub">荒野乱斗排位 BP 速查</p>
     <div class="chips" id="chips" role="group" aria-label="按模式筛选地图"></div>
-    <span class="data-date" id="data-date"></span>
+    <details class="data-date" id="data-date"><summary><span class="full"></span><span class="short">数据说明</span></summary><div class="notes-pop" id="notes-pop"></div></details>
   </header>
 
   <nav class="jump" id="jump" aria-label="结果页导航">
@@ -406,6 +444,8 @@
 
   if (!window.BP_DATA || !window.BP_BRAWLERS) {
     fatalEl.hidden = false;
+    document.documentElement.classList.add("is-fatal"); // 宽屏平时整页钉死不滚，出错时要让提示能滚出来
+    document.body.classList.add("is-fatal");
     var detail = window.__errs.filter(Boolean).join("\n");
     fatalEl.textContent = "数据没加载成功，页面是空的。\n" +
       (detail ? detail + "\n" : "") +
@@ -730,19 +770,27 @@
 
   // ---------- 启动 ----------
   state.mapId = DATA.maps.length ? DATA.maps[0].id : null;
-  var dateEl = $("#data-date");
-  if (dateEl) dateEl.textContent = "排位 " + (DATA.fetchedAt || "—") + (COMPS ? " · 阵容 " + (COMPS.fetchedAt || "—") : "");
+  var dateEl = $("#data-date"), notesEl = $("#notes-pop");
+  if (dateEl) dateEl.querySelector("summary .full").textContent = "排位 " + (DATA.fetchedAt || "—") + (COMPS ? " · 阵容 " + (COMPS.fetchedAt || "—") : "");
   renderChips();
   renderMaps();
   renderResult();
 
+  var notes = "";
   if (DATA.maps.length) {
     var counts = DATA.maps.map(function (m) { return m.battles || 0; }).filter(Boolean);
-    footEl.innerHTML = '<details><summary>数据从哪来、有多准</summary>' +
-      '<p>排位数据来自 ' + esc(DATA.source || "网络统计") + '，' + esc(DATA.fetchedAt || "") + ' 抓取，每张图 ' + fmt(Math.min.apply(null, counts)) + ' 到 ' + fmt(Math.max.apply(null, counts)) + ' 场，' + esc(DATA.season) + '的 ' + DATA.maps.length + ' 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。</p>' +
-      (COMPS ? '<p>开黑整套拿来自 ' + esc(COMPS.source) + '，' + esc(COMPS.from) + ' 到 ' + esc(COMPS.to) + '，共 ' + COMPS.sets + ' 个 set。职业队的打法靠配合，照搬之前先看看每个人的排位胜率。</p>' : "") +
-      '</details>';
+    notes = '<p>排位数据来自 ' + esc(DATA.source || "网络统计") + '，' + esc(DATA.fetchedAt || "") + ' 抓取，每张图 ' + fmt(Math.min.apply(null, counts)) + ' 到 ' + fmt(Math.max.apply(null, counts)) + ' 场，' + esc(DATA.season) + '的 ' + DATA.maps.length + ' 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。</p>' +
+      (COMPS ? '<p>开黑整套拿来自 ' + esc(COMPS.source) + '，' + esc(COMPS.from) + ' 到 ' + esc(COMPS.to) + '，共 ' + COMPS.sets + ' 个 set。职业队的打法靠配合，照搬之前先看看每个人的排位胜率。</p>' : "");
   }
+  // 同一段说明放两处：宽屏在右上角日期的下拉里，手机在页脚
+  if (notesEl) notesEl.innerHTML = notes;
+  if (dateEl) dateEl.hidden = !notes;
+  footEl.innerHTML = notes ? '<details><summary>数据从哪来、有多准</summary>' + notes + '</details>' : "";
+  // 下拉打开后，点别处或按 Esc 收起
+  document.addEventListener("click", function (e) { if (dateEl && dateEl.open && !dateEl.contains(e.target)) dateEl.open = false; });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && dateEl && dateEl.open) { dateEl.open = false; dateEl.querySelector("summary").focus(); }
+  });
 })();
 </script>
 </body>
