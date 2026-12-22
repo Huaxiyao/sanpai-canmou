@@ -77,13 +77,15 @@ function send(method, params = {}, sessionId) {
 }
 
 // 一块"屏幕"：一种尺寸下的操作、截图和体检
-async function openScreen() {
+async function openScreen(startUrl = url) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const problems = [];
+  const requests = [];
   listeners.add((m) => {
     if (m.sessionId !== sessionId) return;
     const d = m.params;
+    if (m.method === "Network.requestWillBeSent") requests.push(d.request.url);
     if (m.method === "Runtime.exceptionThrown") {
       problems.push("脚本异常：" + (d.exceptionDetails.exception?.description ?? d.exceptionDetails.text));
     } else if (m.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(d.type)) {
@@ -166,12 +168,17 @@ async function openScreen() {
     })()`);
 
   return {
-    cmd, shot, click, key, health, evaluate, problems,
+    cmd, shot, click, key, health, evaluate, problems, requests,
     async setSize({ width, height, mobile = false }) {
       await cmd("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
       await cmd("Emulation.setTouchEmulationEnabled", { enabled: mobile });
-      await cmd("Page.navigate", { url });
-      await sleep(600);
+      await cmd("Page.navigate", { url: startUrl });
+      await sleep(700);
+      await waitImages();
+    },
+    async navigate(u) {
+      await cmd("Page.navigate", { url: u });
+      await sleep(700);
       await waitImages();
     },
     async close() {
@@ -216,26 +223,35 @@ async function main() {
     check(`${t} 开黑整套拿条数正确`, expected === null || info.comps === expected, `页面 ${info.comps}，数据 ${expected}`);
     check(`${t} 职业 Ban 和常见搭配有显示`, !!info.proBans && !!info.builds, info.proBans ?? "没有职业 Ban");
     check(`${t} 不横向滚动`, !info.hScroll);
-    const both = await s.evaluate(`(() => { const m = document.querySelector('.maps').getBoundingClientRect(), r = document.querySelector('.result').getBoundingClientRect();
-      return { mapsW: m.width, resultW: r.width, side: r.left >= m.right - 1 }; })()`);
-    check(`${t} 地图和结果左右并排、不用滚动就能看`, both.side && both.mapsW > 300 && both.resultW >= 390, `地图栏 ${both.mapsW.toFixed(0)}px，结果栏 ${both.resultW.toFixed(0)}px`);
+    const layout = await s.evaluate(`(() => {
+      const m = document.querySelector('.maps'), r = document.querySelector('.result'), p = document.querySelector('.picks-panel');
+      const mr = m.getBoundingClientRect(), rr = r.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      return { mapsW: mr.width, resultW: rr.width, picksW: pr.width, resultRight: rr.right, picksLeft: pr.left,
+        picksTop: pr.top, resultBottom: rr.bottom, mapW: document.querySelector('.map .pic').getBoundingClientRect().width,
+        mapScroll: m.scrollHeight > m.clientHeight, mapOverflow: getComputedStyle(m).overflowY,
+        glass: getComputedStyle(r).backdropFilter, lastPickBottom: [...document.querySelectorAll('.pick')].pop().getBoundingClientRect().bottom };
+    })()`);
     const fold = await s.evaluate(`(() => {
-      const last = (s) => [...document.querySelectorAll(s)].pop().getBoundingClientRect();
       const firstComp = document.querySelector('.comp')?.getBoundingClientRect();
-      return { lastMapBottom: last('.map').bottom, firstCompBottom: firstComp ? firstComp.bottom : null,
-        rows: new Set([...document.querySelectorAll('.group')].map((g) => Math.round(g.getBoundingClientRect().top))).size }; })()`);
-    if (w >= 1280) check(`${t} 24 张地图一屏看完`, fold.lastMapBottom <= h, `最后一张图底部 ${fold.lastMapBottom.toFixed(0)} / ${h}，共 ${fold.rows} 行`);
+      return { firstCompBottom: firstComp ? firstComp.bottom : null }; })()`);
     check(`${t} 首屏能看到 Ban 和开黑整套拿`, fold.firstCompBottom !== null && fold.firstCompBottom <= h, `第一套阵容底部 ${fold.firstCompBottom?.toFixed(0) ?? "无"} / ${h}`);
-    const panel = await s.evaluate(`(() => { const r = document.querySelector('.result'); return { sh: r.scrollHeight, ch: r.clientHeight, oy: getComputedStyle(r).overflowY }; })()`);
-    check(`${t} 结果面板变高时能在内部滚动`, panel.sh > panel.ch && panel.oy === "auto", `内容 ${panel.sh} / 可视 ${panel.ch}`);
-    await s.evaluate("document.querySelector('.result').scrollTop = document.querySelector('.result').scrollHeight");
-    await sleep(200);
-    const bottom = await s.evaluate(`(() => { const r = document.querySelector('.result').getBoundingClientRect(); const p = [...document.querySelectorAll('.pick')].pop().getBoundingClientRect(); return { panelBottom: r.bottom, pickBottom: p.bottom }; })()`);
-    check(`${t} 面板滚到底能看到全部 8 个推荐`, bottom.pickBottom <= bottom.panelBottom + 1, `最后一张卡 ${bottom.pickBottom.toFixed(0)} / 面板底 ${bottom.panelBottom.toFixed(0)}`);
-    await s.shot(`desktop-${w}-result-bottom`);
-    await s.evaluate("document.querySelector('.result').scrollTop = 0");
-    await sleep(200);
-    await s.shot(`desktop-${w}-default`);
+    if (w >= 1200) {
+      check(`${t} 桌面三栏并排`, layout.mapsW >= 200 && layout.resultW >= 500 && layout.picksW >= 340 && layout.picksLeft >= layout.resultRight - 1, `地图 ${layout.mapsW.toFixed(0)} / 结果 ${layout.resultW.toFixed(0)} / 推荐 ${layout.picksW.toFixed(0)}`);
+      check(`${t} 地图目录是两列小图、可独立滚动`, layout.mapW >= 80 && layout.mapW <= 120 && layout.mapScroll && layout.mapOverflow === "auto", `缩略图 ${layout.mapW.toFixed(0)}px，目录内容更高 ${layout.mapScroll}`);
+      check(`${t} 右栏 8 个推荐首屏全见`, layout.lastPickBottom <= h, `最后一张卡 ${layout.lastPickBottom.toFixed(0)} / ${h}`);
+      check(`${t} 宽屏启用液态玻璃`, layout.glass !== "none", `backdrop-filter ${layout.glass}`);
+      await s.shot(`desktop-${w}-default`);
+    } else {
+      check(`${t} 中等宽度保持两栏，推荐在结果下方`, layout.mapsW > 300 && layout.resultW >= 390 && layout.picksTop >= layout.resultBottom - 1, `地图 ${layout.mapsW.toFixed(0)} / 结果 ${layout.resultW.toFixed(0)} / 推荐在下方`);
+      check(`${t} 中等宽度不启用玻璃`, layout.glass === "none", `backdrop-filter ${layout.glass}`);
+      await s.shot(`desktop-${w}-default`);
+      await s.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
+      await sleep(200);
+      const bottom = await s.evaluate("[...document.querySelectorAll('.pick')].pop().getBoundingClientRect().bottom");
+      check(`${t} 页面滚到底能看到全部 8 个推荐`, bottom <= h, `最后一张卡 ${bottom.toFixed(0)} / ${h}`);
+      await s.shot(`desktop-${w}-result-bottom`);
+      await s.evaluate("window.scrollTo(0, 0)");
+    }
 
     await s.click(".chip[data-mode='brawl_ball']");
     info = await s.health();
@@ -244,7 +260,7 @@ async function main() {
     const hasComp = await s.evaluate("!!window.BP_COMPS?.maps['15000132']");
     check(`${t} 职业比赛没打过的图有明确空状态`, !hasComp || /没打过/.test(emptyComp), hasComp ? "这张图有职业数据" : emptyComp.slice(0, 24));
     const big = await s.evaluate("document.querySelector('.map .pic').getBoundingClientRect().width");
-    check(`${t} 筛选后剩下的 4 张图放大`, big >= (w >= 1280 ? 150 : 120), `缩略图宽 ${big.toFixed(0)}px`);
+    check(`${t} 筛选后目录仍显示 4 张可点`, big >= 80 && (w < 1200 ? big >= 120 : big <= 120), `缩略图宽 ${big.toFixed(0)}px`);
     await s.shot(`desktop-${w}-filter-ball`);
     await s.click(".map", 2);
     info = await s.health();
@@ -290,8 +306,17 @@ async function main() {
   check("手机 卡片够大能点能看", box.pickW >= 70 && box.banW >= 90, `拿卡片最小宽 ${box.pickW.toFixed(0)}px，Ban 卡最小宽 ${box.banW.toFixed(0)}px`);
   const phoneFold = await s.evaluate("(() => { const e = document.querySelector('.comp'); return e ? e.getBoundingClientRect().bottom : null; })()");
   check("手机 首屏能看到 Ban 和第一套开黑阵容", phoneFold !== null && phoneFold <= 844, `第一套阵容底部 ${phoneFold?.toFixed(0) ?? "无"} / 844`);
+  const phoneLayout = await s.evaluate(`(() => { const r = document.querySelector('.result').getBoundingClientRect(), p = document.querySelector('.picks-panel').getBoundingClientRect();
+    return { below: p.top >= r.bottom - 1, glass: getComputedStyle(document.querySelector('.result')).backdropFilter }; })()`);
+  check("手机 结果和推荐上下排列", phoneLayout.below);
+  check("手机 不启用玻璃", phoneLayout.glass === "none");
   await s.shot("phone-result");
   await s.shot("phone-result-full", true);
+  await s.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
+  await sleep(200);
+  const phoneBottom = await s.evaluate("[...document.querySelectorAll('.pick')].pop().getBoundingClientRect().bottom");
+  check("手机 滚到底能看到全部 8 个推荐", phoneBottom <= 844, `最后一张卡 ${phoneBottom.toFixed(0)} / 844`);
+  await s.evaluate("window.scrollTo(0, 0)");
   await s.click("#back");
   info = await s.health();
   check("手机 点「换一张地图」回到列表", info.view === "maps" && info.mapButtons === 24 && info.focused === "map", `视图 ${info.view}，焦点在 ${info.focused}`);
@@ -328,6 +353,31 @@ async function main() {
 
   check("全程控制台 0 报错、0 资源加载失败", s.problems.length === 0, s.problems.slice(0, 5).join(" | "));
   await s.close();
+
+  // ===== 离线单文件：手机上真能打开、真不联网 =====
+  const distDir = path.join(ROOT, "dist");
+  const offline = fs.existsSync(distDir) ? fs.readdirSync(distDir).filter((f) => f.endsWith(".html")).sort().at(-1) : null;
+  check("离线单文件已生成", !!offline, offline ?? "dist 里没有 HTML");
+  if (offline) {
+    const offlineUrl = "file:///" + encodeURI(path.join(distDir, offline).replace(/\\/g, "/"));
+    const o = await openScreen(offlineUrl);
+    await o.setSize({ width: 390, height: 844, mobile: true });
+    let oi = await o.health();
+    check("离线版 打开后数据正常", !oi.fatal && oi.heading !== null, oi.fatal ?? `选中「${oi.heading}」`);
+    check("离线版 图片全部加载", oi.broken.length === 0, `${oi.imageCount} 张，破图 ${oi.broken.length}`);
+    check("离线版 24 张图、3 个 Ban、8 个推荐", oi.mapButtons === 24 && oi.bans.length === 3 && oi.picks.length === 8);
+    check("离线版 职业标签和阵容都在", oi.classes === 8 && oi.comps >= 0, `职业标签 ${oi.classes}，阵容 ${oi.comps} 套`);
+    const external = await o.evaluate("({ scripts: [...document.scripts].filter((s) => s.src).map((s) => s.src), links: [...document.querySelectorAll('link[href]')].map((l) => l.href) })");
+    check("离线版 没有外部脚本或样式", external.scripts.length === 0 && external.links.length === 0, JSON.stringify(external));
+    const httpRequests = o.requests.filter((u) => /^https?:/i.test(u));
+    check("离线版 没有 http(s) 请求", httpRequests.length === 0, httpRequests.slice(0, 3).join(" | "));
+    await o.click(".map", 5);
+    oi = await o.health();
+    check("离线版 点图能切换结果", oi.view === "result" && oi.heading === "烫手山芋" && oi.picks.length === 8, `「${oi.heading}」`);
+    await o.shot("offline-phone-result");
+    check("离线版 控制台 0 报错", o.problems.length === 0, o.problems.slice(0, 3).join(" | "));
+    await o.close();
+  }
 
   // ===== 容错：数据改坏了、图片丢了、没有地图，页面要能说清楚，不能白屏 =====
   // 在 .tmp/bad 里放一份副本（图片第一次跑时拷过去），各种坏数据都从那里打开
