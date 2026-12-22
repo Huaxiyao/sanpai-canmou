@@ -115,6 +115,49 @@ if (data) {
   }
 }
 
+// ---------- 英雄职业 ----------
+const classData = loadJs("classes.js", "BP_CLASSES");
+if (classData) {
+  if (!Array.isArray(classData.order) || classData.order.length !== 7) err("classes.js：order 里应该是 7 个职业");
+  for (const [name, cls] of Object.entries(classData.brawlers ?? {})) {
+    if (brawlers && !brawlers[name]) err(`classes.js：英雄「${name}」不在英雄表里`);
+    if (!classData.order?.includes(cls)) err(`classes.js：${name} 的职业「${cls}」不在 order 里`);
+  }
+  if (brawlers) {
+    for (const name of names) if (!classData.brawlers?.[name]) err(`classes.js：英雄「${name}」没有职业`);
+  }
+  for (const [cls, file] of Object.entries(classData.icons ?? {})) {
+    if (!exists(file)) err(`classes.js：职业「${cls}」的图标 ${file} 不存在`);
+  }
+}
+
+// ---------- 职业比赛阵容 ----------
+const comps = loadJs("comps.js", "BP_COMPS");
+if (comps) {
+  const mapIds = new Set((data?.maps ?? []).map((m) => String(m.id)));
+  const clsSet = new Set(classData?.order ?? []);
+  for (const [id, m] of Object.entries(comps.maps ?? {})) {
+    if (!mapIds.has(id)) err(`comps.js：地图 id ${id} 不在 data.js 的排位地图里`);
+    if (!Number.isInteger(m.sets) || m.sets < 0 || !Number.isInteger(m.proSets) || m.proSets < 0 || m.proSets > m.sets) err(`comps.js：地图「${m.name}」的 set 数对不上`);
+    for (const c of m.comps ?? []) {
+      if (!Array.isArray(c.core) || c.core.length !== 2) err(`comps.js：地图「${m.name}」有一套阵容的 core 不是两个人`);
+      for (const n of [...(c.core ?? []), c.third]) {
+        if (brawlers && !brawlers[n]) err(`comps.js：地图「${m.name}」的阵容里有不存在的英雄「${n}」`);
+      }
+      if (!Number.isInteger(c.coreN) || c.coreN < 1 || !Number.isInteger(c.coreW) || c.coreW < 0 || c.coreW > c.coreN) err(`comps.js：地图「${m.name}」的胜负数对不上`);
+      if (!Number.isInteger(c.trioN) || c.trioN < 1 || c.trioN > c.coreN) err(`comps.js：地图「${m.name}」的第三人次数对不上`);
+      if (!["pro", "qualifier"].includes(c.source)) err(`comps.js：地图「${m.name}」有阵容没标来源`);
+      if (c.source === "pro" && !m.proSets) err(`comps.js：地图「${m.name}」标了正赛阵容，但正赛 set 数是 0`);
+    }
+    for (const b of m.builds ?? []) {
+      for (const cls of b.classes ?? []) if (clsSet.size && !clsSet.has(cls)) err(`comps.js：地图「${m.name}」的职业构成里有未知职业「${cls}」`);
+    }
+    for (const [n] of [...(m.picks ?? []), ...(m.bans ?? [])]) {
+      if (brawlers && !brawlers[n]) err(`comps.js：地图「${m.name}」的统计里有不存在的英雄「${n}」`);
+    }
+  }
+}
+
 // ---------- 输出 ----------
 for (const w of warnings) console.log("提醒  " + w);
 for (const e of errors) console.log("错误  " + e);

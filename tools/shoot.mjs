@@ -154,6 +154,10 @@ async function openScreen() {
         accent: q('.result').style.getPropertyValue('--accent').trim(),
         bans: [...document.querySelectorAll('.ban .nm')].map((e) => e.textContent),
         picks: [...document.querySelectorAll('.pick .nm')].map((e) => e.textContent),
+        classes: document.querySelectorAll('.pick .cls').length,
+        comps: document.querySelectorAll('.comp').length,
+        builds: document.querySelector('.builds')?.textContent ?? null,
+        proBans: document.querySelector('.pro-bans')?.textContent ?? null,
         mapButtons: document.querySelectorAll('.map').length,
         chipOn: [...document.querySelectorAll('.chip')].findIndex((c) => c.getAttribute('aria-pressed') === 'true'),
         focused: document.activeElement ? document.activeElement.className.split(' ')[0] : null,
@@ -207,21 +211,38 @@ async function main() {
     check(`${t} 图片全部加载`, info.broken.length === 0, `${info.imageCount} 张，破图 ${info.broken.length}` + (info.broken.length ? "：" + info.broken.join(" ") : ""));
     check(`${t} 24 张图、7 个筛选、默认选中第一张`, info.mapButtons === 24 && info.chipOn === 0 && info.heading !== null, `图 ${info.mapButtons}，选中「${info.heading}」`);
     check(`${t} 结果是 3 个 Ban + 8 个拿`, info.bans.length === 3 && info.picks.length === 8, `Ban ${info.bans.join(" ")}；拿 ${info.picks.join(" ")}`);
+    check(`${t} 每个推荐卡都有职业`, info.classes === 8, `职业标签 ${info.classes} / 8`);
+    const expected = await s.evaluate("window.BP_COMPS?.maps[String(window.BP_DATA.maps[0].id)]?.comps.length ?? null");
+    check(`${t} 开黑整套拿条数正确`, expected === null || info.comps === expected, `页面 ${info.comps}，数据 ${expected}`);
+    check(`${t} 职业 Ban 和常见搭配有显示`, !!info.proBans && !!info.builds, info.proBans ?? "没有职业 Ban");
     check(`${t} 不横向滚动`, !info.hScroll);
     const both = await s.evaluate(`(() => { const m = document.querySelector('.maps').getBoundingClientRect(), r = document.querySelector('.result').getBoundingClientRect();
       return { mapsW: m.width, resultW: r.width, side: r.left >= m.right - 1 }; })()`);
     check(`${t} 地图和结果左右并排、不用滚动就能看`, both.side && both.mapsW > 300 && both.resultW >= 390, `地图栏 ${both.mapsW.toFixed(0)}px，结果栏 ${both.resultW.toFixed(0)}px`);
     const fold = await s.evaluate(`(() => {
       const last = (s) => [...document.querySelectorAll(s)].pop().getBoundingClientRect();
-      return { lastMapBottom: last('.map').bottom, lastPickBottom: last('.pick').bottom,
+      const firstComp = document.querySelector('.comp')?.getBoundingClientRect();
+      return { lastMapBottom: last('.map').bottom, firstCompBottom: firstComp ? firstComp.bottom : null,
         rows: new Set([...document.querySelectorAll('.group')].map((g) => Math.round(g.getBoundingClientRect().top))).size }; })()`);
     if (w >= 1280) check(`${t} 24 张地图一屏看完`, fold.lastMapBottom <= h, `最后一张图底部 ${fold.lastMapBottom.toFixed(0)} / ${h}，共 ${fold.rows} 行`);
-    check(`${t} 3 个 Ban + 8 个拿首屏全见`, fold.lastPickBottom <= h, `最后一张卡底部 ${fold.lastPickBottom.toFixed(0)} / ${h}`);
+    check(`${t} 首屏能看到 Ban 和开黑整套拿`, fold.firstCompBottom !== null && fold.firstCompBottom <= h, `第一套阵容底部 ${fold.firstCompBottom?.toFixed(0) ?? "无"} / ${h}`);
+    const panel = await s.evaluate(`(() => { const r = document.querySelector('.result'); return { sh: r.scrollHeight, ch: r.clientHeight, oy: getComputedStyle(r).overflowY }; })()`);
+    check(`${t} 结果面板变高时能在内部滚动`, panel.sh > panel.ch && panel.oy === "auto", `内容 ${panel.sh} / 可视 ${panel.ch}`);
+    await s.evaluate("document.querySelector('.result').scrollTop = document.querySelector('.result').scrollHeight");
+    await sleep(200);
+    const bottom = await s.evaluate(`(() => { const r = document.querySelector('.result').getBoundingClientRect(); const p = [...document.querySelectorAll('.pick')].pop().getBoundingClientRect(); return { panelBottom: r.bottom, pickBottom: p.bottom }; })()`);
+    check(`${t} 面板滚到底能看到全部 8 个推荐`, bottom.pickBottom <= bottom.panelBottom + 1, `最后一张卡 ${bottom.pickBottom.toFixed(0)} / 面板底 ${bottom.panelBottom.toFixed(0)}`);
+    await s.shot(`desktop-${w}-result-bottom`);
+    await s.evaluate("document.querySelector('.result').scrollTop = 0");
+    await sleep(200);
     await s.shot(`desktop-${w}-default`);
 
     await s.click(".chip[data-mode='brawl_ball']");
     info = await s.health();
     check(`${t} 筛选「乱斗足球」：只剩 4 张足球图，结果跟着切`, info.mapButtons === 4 && info.chipOn === 4 && info.heading === "中心舞台" && info.accent.toLowerCase() === "#1d4ed8", `图 ${info.mapButtons}，「${info.heading}」，主色 ${info.accent}`);
+    const emptyComp = await s.evaluate("document.querySelector('.sec-comps .empty')?.textContent ?? ''");
+    const hasComp = await s.evaluate("!!window.BP_COMPS?.maps['15000132']");
+    check(`${t} 职业比赛没打过的图有明确空状态`, !hasComp || /没打过/.test(emptyComp), hasComp ? "这张图有职业数据" : emptyComp.slice(0, 24));
     const big = await s.evaluate("document.querySelector('.map .pic').getBoundingClientRect().width");
     check(`${t} 筛选后剩下的 4 张图放大`, big >= (w >= 1280 ? 150 : 120), `缩略图宽 ${big.toFixed(0)}px`);
     await s.shot(`desktop-${w}-filter-ball`);
@@ -267,8 +288,8 @@ async function main() {
   check("手机 结果页从顶部开始、不横向滚动", box.top <= 20 && box.scrollY === 0 && !info.hScroll, `面板顶 ${box.top.toFixed(0)}px，页宽 ${info.scrollW}`);
   check("手机 结果页不留标题和筛选条", !box.headerShown);
   check("手机 卡片够大能点能看", box.pickW >= 70 && box.banW >= 90, `拿卡片最小宽 ${box.pickW.toFixed(0)}px，Ban 卡最小宽 ${box.banW.toFixed(0)}px`);
-  const phoneFold = await s.evaluate("[...document.querySelectorAll('.pick')].pop().getBoundingClientRect().bottom");
-  check("手机 结果首屏全见", phoneFold <= 844, `最后一张卡底部 ${phoneFold.toFixed(0)} / 844`);
+  const phoneFold = await s.evaluate("(() => { const e = document.querySelector('.comp'); return e ? e.getBoundingClientRect().bottom : null; })()");
+  check("手机 首屏能看到 Ban 和第一套开黑阵容", phoneFold !== null && phoneFold <= 844, `第一套阵容底部 ${phoneFold?.toFixed(0) ?? "无"} / 844`);
   await s.shot("phone-result");
   await s.shot("phone-result-full", true);
   await s.click("#back");
@@ -314,6 +335,9 @@ async function main() {
   fs.mkdirSync(bad, { recursive: true });
   fs.cpSync(path.join(ROOT, "assets"), path.join(bad, "assets"), { recursive: true, force: false, errorOnExist: false });
   fs.copyFileSync(path.join(ROOT, "index.html"), path.join(bad, "index.html"));
+  for (const f of ["classes.js", "comps.js"]) {
+    if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(bad, f));
+  }
   const goodData = fs.readFileSync(path.join(ROOT, "data.js"), "utf8");
   const goodBrawlers = fs.readFileSync(path.join(ROOT, "brawlers.js"), "utf8");
   const badUrl = "file:///" + encodeURI(path.join(bad, "index.html").replace(/\\/g, "/"));
@@ -327,18 +351,20 @@ async function main() {
     return b.health();
   };
 
-  const syntax = goodData.replace('"ban": ["阿渤","瑟奇","艾魅"],', '"ban": ["阿渤","瑟奇","艾魅"],,');
+  // 容错用例不管用户怎么手改，都在第一张图的 ban 数组末尾多塞一个逗号
+  const syntax = goodData.replace(/("ban":\s*\[[^\]]*\])/, "$1,");
   info = await loadBad(syntax);
   check("容错 data.js 多打一个逗号：不白屏，说清原因并指向查行的办法", !!info.fatal && /语法错误/.test(info.fatal) && /检查数据\.bat/.test(info.fatal), (info.fatal ?? "没有提示").split("\n").slice(-1)[0]);
   await b.shot("bad-syntax");
 
-  const typo = goodData.replace('"pick": ["博尔特","罗莎","阿渤","妮塔",', '"pick": ["博尔特","罗莎","阿勃","尼塔",');
-  const lostIcon = goodBrawlers.replace(/"博尔特": \{\s*"id": "16000106"/, '"博尔特": {\n    "id": "99999999"');
+  // 把第一个推荐名字写错成"阿勃"，再让第二个英雄的头像文件找不到
+  const typo = goodData.replace(/("pick":\s*\[)"博尔特"/, '$1"阿勃"');
+  const lostIcon = goodBrawlers.replace(/"罗莎": \{\s*"id": "16000024"/, '"罗莎": {\n    "id": "99999999"');
   info = await loadBad(typo, lostIcon);
   const d = await b.evaluate(`({ unknown: document.querySelectorAll('.pick.unknown').length, noImg: document.querySelectorAll('.pick .face.no-img').length,
     ch: document.querySelector('.pick .face.no-img')?.dataset.ch ?? null, picks: document.querySelectorAll('.pick').length,
     hiddenMaps: [...document.querySelectorAll('.pic img')].filter((i) => i.style.visibility === 'hidden').length })`);
-  check("容错 英雄名打错、头像丢了：页面照常用，错的地方标出来", !info.fatal && d.unknown === 2 && d.noImg === 3 && d.ch === "博" && d.picks === 8 && d.hiddenMaps === 0, `标红 ${d.unknown} 个，占位头像 ${d.noImg} 个，地图图缺失 ${d.hiddenMaps} 张`);
+  check("容错 英雄名打错、头像丢了：页面照常用，错的地方标出来", !info.fatal && d.unknown === 1 && d.noImg === 2 && d.ch === "阿" && d.picks === 8 && d.hiddenMaps === 0, `标红 ${d.unknown} 个，占位头像 ${d.noImg} 个，地图图缺失 ${d.hiddenMaps} 张`);
   await b.click(".map", 0);
   await b.shot("bad-typo");
 

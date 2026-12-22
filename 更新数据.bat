@@ -1,5 +1,6 @@
 @echo off
-rem Fetch the latest ranked data from topbrawl.com. Double-click to run. Needs internet.
+rem Update ranked stats and pro comps. Double-click to run. Needs internet.
+rem Keeps your edited ban/pick lists and all pro-match data already cached.
 chcp 65001 >nul
 cd /d "%~dp0"
 where node >nul 2>nul
@@ -10,5 +11,17 @@ if errorlevel 1 (
   exit /b 1
 )
 node tools\fetch-data.mjs
+if errorlevel 1 goto :failed
+node tools\fetch-comps.mjs
+if errorlevel 1 goto :failed
+echo.
+echo Done. Ranked stats, classes and pro comps are up to date.
 echo.
 pause
+exit /b 0
+:failed
+echo.
+echo One of the update steps failed. Read the messages above.
+echo.
+pause
+exit /b 1
