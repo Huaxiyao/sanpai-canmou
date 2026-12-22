@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>荒野乱斗 排位 BP 速查</title>
+<title>三排参谋 · 荒野乱斗排位 BP 速查</title>
 <style>
   :root {
     --bg: #EDF0F4;
@@ -56,25 +56,69 @@
   .chip:focus-visible { outline-color: var(--c); }
 
   .app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .result, .picks-panel {
+    background: var(--card); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
+  }
+  .data-date { display: none; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
   @media (min-width: 960px) {
     .wrap { padding: 22px 24px 32px; }
-    /* 宽屏把标题和筛选并成一行，省出来的高度留给结果面板，保证首屏能看全 */
     .top { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
     .top h1 { font-size: 26px; white-space: nowrap; }
     .top .sub { display: none; }
     .chips { flex: 0 1 auto; justify-content: flex-end; min-width: 0; padding: 0; gap: 6px; }
     .chip { height: 34px; padding: 0 11px; gap: 5px; font-size: 13px; }
     .chip img { width: 18px; height: 18px; }
-    .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 36vw, 480px); gap: 24px; }
+    /* 中等宽度：左边地图，右边结果在上、推荐在下 */
+    .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 42vw, 520px); gap: 20px; }
+    .maps { grid-column: 1; grid-row: 1 / span 2; }
+    .result { grid-column: 2; grid-row: 1; }
+    .picks-panel { grid-column: 2; grid-row: 2; }
+  }
+  /* 宽屏三栏：地图目录 / 当前地图与开黑阵容 / 单人推荐 */
+  @media (min-width: 1200px) {
+    .app { grid-template-columns: 220px minmax(0, 1fr) 380px; gap: 16px; }
+    .maps { grid-column: 1; grid-row: 1; }
+    .result { grid-column: 2; grid-row: 1; }
+    .picks-panel { grid-column: 3; grid-row: 1; }
+    .data-date { display: inline; }
+
+    /* 液态玻璃只做面板底层：地图、英雄卡和正文保持实色，保证可读性 */
+    .maps, .result, .picks-panel {
+      background: rgba(255, 255, 255, .58);
+      border: 1px solid rgba(255, 255, 255, .9);
+      box-shadow: 0 1px 2px rgba(21, 23, 28, .04), 0 12px 32px rgba(21, 23, 28, .09), inset 0 1px 0 rgba(255, 255, 255, .95);
+      backdrop-filter: blur(18px) saturate(1.18);
+      -webkit-backdrop-filter: blur(18px) saturate(1.18);
+    }
+    .head { background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .72)); }
+    .maps {
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start;
+      padding: 12px; max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain;
+      scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .18) transparent;
+    }
+    .maps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .maps .map .pic { border-width: 2px; border-radius: 10px; }
+    .maps .map .nm { font-size: 11px; }
+    .maps .group-head { font-size: 13px; margin-bottom: 8px; }
+    .maps .group-head img { width: 18px; height: 18px; }
+
+    /* 中栏够宽，Ban 卡恢复横排，省高度 */
+    .ban { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; }
+    .ban .face { flex: none; width: 56px; }
+    .ban .body { width: auto; }
+    .result, .picks-panel { position: sticky; top: 12px; }
   }
   @media (max-width: 959px) {
-    /* 窄屏分两屏：地图列表 和 结果。标题和筛选条只属于地图那一屏 */
+    /* 手机两屏：地图列表 / 结果（结果 + 推荐） */
     body[data-view="result"] .top,
     body[data-view="result"] .maps { display: none; }
-    body[data-view="maps"] .result { display: none; }
+    body[data-view="maps"] .result,
+    body[data-view="maps"] .picks-panel { display: none; }
   }
 
-  /* 地图按模式成组；地方够宽时两组并排，争取一屏看完 24 张 */
+  /* 地图按模式成组；中等宽度和手机上两组并排，宽屏目录是一列模式、组内两列 */
   .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 20px 16px; align-content: start; }
   .group-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 800; }
   .group-head::before { content: ""; width: 5px; height: 18px; border-radius: 3px; background: var(--c); }
@@ -96,11 +140,7 @@
     background: var(--card); border-radius: 22px; overflow: hidden;
     box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
   }
-  /* 宽屏下面板固定在旁边，内容比屏幕高时在面板里滚，地图列表始终留着 */
-  @media (min-width: 960px) {
-    .result { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .22) transparent; }
-    .head { position: sticky; top: 0; z-index: 1; }
-  }
+  .picks-panel .sec { border-top: 0; }
 
   .back {
     display: flex; align-items: center; gap: 8px; width: 100%; padding: 13px 16px; border: 0;
@@ -164,7 +204,11 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
     padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card);
   }
-  .comp:first-child { border-color: var(--accent); background: var(--accent-soft); } /* 最常见的那套突出 */
+  .comp:first-child {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, var(--accent-soft), rgba(255, 255, 255, .82));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95);
+  } /* 最常见的那套突出，加一点玻璃高光 */
   .comp-heroes { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .ch { width: 58px; min-width: 0; text-align: center; }
   .ch .face { aspect-ratio: 4 / 3; border-radius: 9px; background: #EEF1F5; overflow: hidden; }
@@ -200,14 +244,16 @@
   <body data-view="maps">
 <div class="wrap">
   <header class="top">
-    <h1>排位 BP 速查</h1>
-    <p class="sub">点你这局的地图，看该 Ban 谁、该拿谁</p>
+    <h1>三排参谋</h1>
+    <p class="sub">荒野乱斗排位 BP 速查</p>
     <div class="chips" id="chips" role="group" aria-label="按模式筛选地图"></div>
+    <span class="data-date" id="data-date"></span>
   </header>
 
   <main class="app" id="app">
     <section class="maps" id="maps" aria-label="排位地图"></section>
     <section class="result" id="result" aria-live="polite"></section>
+    <section class="picks-panel" id="picks-panel" aria-live="polite"></section>
   </main>
 
   <footer class="foot" id="foot"></footer>
@@ -215,6 +261,8 @@
 <div class="fatal" id="fatal" hidden></div>
 
 <script>
+  // 离线单文件构建时，这里会注入图片的 data URI；普通打开时为空，照常用本地路径
+  window.BP_ASSETS = window.BP_ASSETS || {};
   // 先把加载阶段的报错记下来，数据文件要是改坏了，页面能说清楚原因
   // 注意：双击打开时浏览器把每个本地文件当独立来源，脚本的语法错误只会报一句 "Script error."，不给行号
   window.__errs = [];
@@ -235,7 +283,7 @@
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var chipsEl = $("#chips"), mapsEl = $("#maps"), resultEl = $("#result");
+  var chipsEl = $("#chips"), mapsEl = $("#maps"), resultEl = $("#result"), picksEl = $("#picks-panel");
   var fatalEl = $("#fatal"), footEl = $("#foot");
 
   if (!window.BP_DATA || !window.BP_BRAWLERS) {
@@ -270,6 +318,7 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  function assetUrl(p) { return window.BP_ASSETS && window.BP_ASSETS[p] ? window.BP_ASSETS[p] : p; }
   function styleOf(key) {
     return MODE_STYLE[key] || [(DATA.modes[key] && DATA.modes[key].color) || "#4B5563", "#EEF1F5"];
   }
@@ -286,7 +335,7 @@
 
   function iconHtml(key, cls) {
     var icon = modeInfo(key).icon;
-    return icon ? '<img class="' + cls + '" src="' + esc(icon) + '" alt="">' : "";
+    return icon ? '<img class="' + cls + '" src="' + esc(assetUrl(icon)) + '" alt="">' : "";
   }
 
   // ---------- 顶部模式筛选 ----------
@@ -317,7 +366,7 @@
         '<div class="group-head">' + iconHtml(key, "") + esc(modeInfo(key).name) + '</div><div class="grid">';
       maps.forEach(function (m) {
         html += '<button class="map" data-id="' + Number(m.id) + '" aria-pressed="' + (m.id === state.mapId) + '">' +
-          '<span class="pic"><img src="' + esc(m.image) + '" alt="" loading="eager" draggable="false"></span>' +
+          '<span class="pic"><img src="' + esc(assetUrl(m.image)) + '" alt="" loading="eager" draggable="false"></span>' +
           '<span class="nm">' + esc(m.name) + '</span></button>';
       });
       html += "</div></div>";
@@ -331,7 +380,7 @@
   function toneOf(s) { return s ? (s.win >= 56 ? " hi" : s.win < 50 ? " lo" : "") : ""; }
   function faceHtml(name) {
     return isKnown(name)
-      ? '<div class="face"><img src="assets/brawlers/' + BRAWLERS[name].id + '.webp" alt="" draggable="false"></div>'
+      ? '<div class="face"><img src="' + esc(assetUrl('assets/brawlers/' + BRAWLERS[name].id + '.webp')) + '" alt="" draggable="false"></div>'
       : '<div class="face no-img" data-ch="' + esc(String(name).charAt(0)) + '"></div>';
   }
 
@@ -345,7 +394,7 @@
         '<div class="body"><div class="nm">' + esc(name) + '</div>' +
         (win ? '<div class="win">' + win + '</div>' : "") + (use ? '<div class="use">' + use + '</div>' : "") + '</div></div>';
     }
-    var label = cls ? '<div class="cls">' + (window.BP_CLASSES && window.BP_CLASSES.icons && window.BP_CLASSES.icons[cls] ? '<img src="' + esc(window.BP_CLASSES.icons[cls]) + '" alt="">' : "") + esc(cls) + '</div>' : "";
+    var label = cls ? '<div class="cls">' + (window.BP_CLASSES && window.BP_CLASSES.icons && window.BP_CLASSES.icons[cls] ? '<img src="' + esc(assetUrl(window.BP_CLASSES.icons[cls])) + '" alt="">' : "") + esc(cls) + '</div>' : "";
     return '<div class="pick' + unknown + '" style="--i:' + idx + '">' + faceHtml(name) +
       '<div class="nm">' + esc(name) + '</div>' + label +
       (win ? '<div class="win' + toneOf(s) + '">' + win + '</div>' : "") + '</div>';
@@ -405,13 +454,13 @@
 
   function renderResult() {
     var map = findMap(state.mapId);
-    var html = "";
+    var html = "", pickHtml = "";
     if (map) {
       var st = styleOf(map.mode), info = modeInfo(map.mode);
       var bans = Array.isArray(map.ban) ? map.ban : [], picks = Array.isArray(map.pick) ? map.pick : [];
       var pro = COMPS && COMPS.maps[String(map.id)];
       html += '<button class="back" id="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>换一张地图</button>' +
-        '<div class="head"><div class="thumb"><img src="' + esc(map.image) + '" alt="" draggable="false"></div>' +
+        '<div class="head"><div class="thumb"><img src="' + esc(assetUrl(map.image)) + '" alt="" draggable="false"></div>' +
         '<div class="meta"><span class="mode">' + iconHtml(map.mode, "") + esc(info.name) + '</span>' +
         '<h2>' + esc(map.name) + '</h2>' +
         '<span class="battles"><span>' + (map.battles ? fmt(map.battles) + " 场排位的数据" : "") + '</span>' +
@@ -425,18 +474,21 @@
       }
       html += "</div>";
       html += compsHtml(map);
-      html += '<div class="sec"><div class="sec-head"><span class="sec-title">该拿谁</span><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
-      if (map.lowSample) html += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
-      html += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
-      html += "</div>";
+      pickHtml += '<div class="sec"><div class="sec-head"><span class="sec-title">该拿谁</span><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
+      if (map.lowSample) pickHtml += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
+      pickHtml += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
+      pickHtml += "</div>";
       resultEl.style.setProperty("--accent", st[0]);
       resultEl.style.setProperty("--accent-soft", st[1]);
       document.documentElement.style.setProperty("--accent", st[0]);
+      document.documentElement.style.setProperty("--accent-soft", st[1]);
     } else {
       html = ""; // 一张地图都没有时结果面板留空并整块隐藏，提示放在地图区，宽屏窄屏都看得见
     }
     resultEl.innerHTML = html;
+    picksEl.innerHTML = pickHtml;
     resultEl.hidden = !map;
+    picksEl.hidden = !map;
   }
 
   // ---------- 交互 ----------
@@ -490,6 +542,8 @@
 
   // ---------- 启动 ----------
   state.mapId = DATA.maps.length ? DATA.maps[0].id : null;
+  var dateEl = $("#data-date");
+  if (dateEl) dateEl.textContent = "排位 " + (DATA.fetchedAt || "—") + (COMPS ? " · 阵容 " + (COMPS.fetchedAt || "—") : "");
   renderChips();
   renderMaps();
   renderResult();
