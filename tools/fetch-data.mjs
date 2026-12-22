@@ -14,6 +14,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = "https://topbrawl.com";
+// 英雄职业（火力手、坦克……）来自另一个站，它的英雄 ID 和 topbrawl 是同一套
+const HUB = "https://brawlhub.gg/zh-cn/brawlers/";
+const CLASS_ORDER = ["tank", "damage-dealer", "marksman", "artillery", "assassin", "controller", "support"];
+// 那个站的职业图标文件名有两个和标识对不上
+const CLASS_ICON = { "damage-dealer": "damage", marksman: "marksmen" };
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
@@ -41,10 +46,12 @@ const FORCE = args.has("--force");
 // ---------- 基础工具 ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// url 可以是站内路径，也可以是别家的完整网址
 async function get(url, binary = false, tries = 3) {
+  const full = /^https?:\/\//.test(url) ? url : BASE + url;
   for (let i = 1; i <= tries; i++) {
     try {
-      const res = await fetch(BASE + url, {
+      const res = await fetch(full, {
         headers: { "user-agent": UA, "accept-language": "zh-CN,zh;q=0.9" },
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -54,6 +61,21 @@ async function get(url, binary = false, tries = 3) {
       await sleep(800 * i);
     }
   }
+}
+
+// 抓英雄职业表：英雄 ID -> { key: 英文标识, name: 中文名 }
+async function fetchClasses() {
+  const html = await get(HUB);
+  const byId = new Map();
+  for (const m of html.matchAll(/<a class="bh-brawler\b[^>]*>[\s\S]*?<\/a>/g)) {
+    const card = m[0];
+    const id = /data-order-id="(\d+)"/.exec(card)?.[1];
+    const key = /data-class="([a-z-]+)"/.exec(card)?.[1];
+    const name = /bh-brawler__class-text"[^>]*>([^<]+)</.exec(card)?.[1]?.trim();
+    if (id && key && name) byId.set(id, { key, name });
+  }
+  if (byId.size < 50) throw new Error(`职业表只解析到 ${byId.size} 个，页面结构可能变了`);
+  return byId;
 }
 
 // 页面是服务端渲染的，完整数据藏在 React 的数据流脚本里，这里把它按顺序拼回一整段文本
@@ -221,16 +243,24 @@ async function main() {
   const t0 = Date.now();
   let downloads = 0;
 
-  console.log("[1/4] 抓英雄表");
+  console.log("[1/5] 抓英雄表");
   const brawlers = parseBrawlers(await get("/zh-cn/brawlers"));
   const nameOfId = new Map(brawlers.map((b) => [String(b.id), b.name]));
 
-  console.log(`[2/4] 抓排位地图列表（共 ${brawlers.length} 个英雄）`);
+  // 英雄职业。这个站抓不到不该拖累整个更新：保留上次的 classes.js，提醒一句
+  let classById = null;
+  try {
+    classById = await fetchClasses();
+  } catch (e) {
+    console.log(`  英雄职业没抓到（${e.message}），沿用上次的 classes.js；没有的话界面上的职业会显示成「?」`);
+  }
+
+  console.log(`[2/5] 抓排位地图列表（共 ${brawlers.length} 个英雄）`);
   const modes = parseMapList(await get("/zh-cn/rankeds"));
   const allMaps = modes.flatMap((m) => m.maps.map((map) => ({ ...map, mode: m.key })));
   if (allMaps.length === 0) throw new Error("没解析到任何排位地图，页面结构可能变了");
 
-  console.log(`[3/4] 抓每张地图的排位数据（共 ${allMaps.length} 张）`);
+  console.log(`[3/5] 抓每张地图的排位数据（共 ${allMaps.length} 张）`);
   const old = readOldData(path.join(ROOT, "data.js"));
   const oldMaps = new Map((old?.maps ?? []).map((m) => [m.id, m]));
   const unknown = new Set();
@@ -283,21 +313,31 @@ async function main() {
   const dropped = [...oldMaps.keys()].filter((id) => !maps.some((m) => m.id === id));
   if (dropped.length) console.log(`  旧池子里已移除的地图：${dropped.map((id) => oldMaps.get(id).name).join("、")}`);
 
-  console.log("[4/4] 下载图片");
+  const classIcons = classById
+    ? [...new Map([...classById.values()].map((c) => [c.key, c])).values()]
+    : [];
   const images = [
     ...brawlers.map((b) => ({ url: b.image, file: `assets/brawlers/${b.id}.webp` })),
     ...allMaps.map((m) => ({ url: m.image, file: `assets/maps/${m.id}.webp` })),
     ...modes.map((m) => ({ url: m.icon, file: `assets/modes/${m.key}.webp` })),
+    ...classIcons.map((c) => ({ url: `https://cdn.brawlhub.gg/assets/icon-class-${CLASS_ICON[c.key] ?? c.key}.webp`, file: `assets/classes/${c.key}.webp`, optional: true })),
   ];
-  await pool(images, async ({ url, file }) => {
+  console.log(`[4/5] 下载图片（头像 ${brawlers.length}、地图 ${allMaps.length}、模式图标 ${modes.length}、职业图标 ${classIcons.length}）`);
+  await pool(images, async ({ url, file, optional }) => {
     const dest = path.join(ROOT, file);
     if (!FORCE && fs.existsSync(dest) && fs.statSync(dest).size > 0) return;
-    const buf = await get(url, true);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, buf);
-    downloads++;
+    try {
+      const buf = await get(url, true);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, buf);
+      downloads++;
+    } catch (e) {
+      if (!optional) throw e;
+      console.log(`  职业图标 ${file} 没下到（${e.message}），不影响数据`);
+    }
   });
 
+  console.log("[5/5] 写文件");
   const fetchedAt = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(
     path.join(ROOT, "brawlers.js"),
@@ -310,6 +350,35 @@ async function main() {
       )};\n`,
     "utf8"
   );
+
+  if (classById) {
+    const labels = new Map(); // 英文标识 -> 中文名
+    const cls = {};
+    const missing = [];
+    for (const b of brawlers) {
+      const c = classById.get(b.id);
+      if (c) {
+        cls[b.name] = c.name;
+        labels.set(c.key, c.name);
+      } else missing.push(b.name);
+    }
+    fs.writeFileSync(
+      path.join(ROOT, "classes.js"),
+      `// 由 tools/fetch-data.mjs 生成（${fetchedAt}），一般不用手改。\n` +
+        `// 每个英雄的职业（游戏里的英雄分类），来源：brawlhub.gg 的英雄表。\n` +
+        `window.BP_CLASSES = ${JSON.stringify(
+          {
+            order: CLASS_ORDER.filter((k) => labels.has(k)).map((k) => labels.get(k)),
+            icons: Object.fromEntries([...labels].map(([k, n]) => [n, `assets/classes/${k}.webp`])),
+            brawlers: cls,
+          },
+          null,
+          2
+        )};\n`,
+      "utf8"
+    );
+    if (missing.length) console.log(`  这些英雄在职业表里没找到，职业会显示成「?」：${missing.join("、")}`);
+  }
 
   writeData(path.join(ROOT, "data.js"), {
     season: `${fetchedAt.slice(0, 7)} 赛季`,

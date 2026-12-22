@@ -1,4 +1,4 @@
-// 由 tools/fetch-data.mjs 生成（2026-12-21），一般不用手改。
+// 由 tools/fetch-data.mjs 生成（2026-12-22），一般不用手改。
 // 数据来源：topbrawl.com，英雄名取自游戏简体中文。
 window.BP_BRAWLERS = {
   "8比特": {
