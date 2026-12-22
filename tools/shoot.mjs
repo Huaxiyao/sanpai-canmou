@@ -206,8 +206,9 @@ async function main() {
   };
   const s = await openScreen();
 
-  // ===== 大屏：1280×800 桌面、1024×768 平板横屏 =====
+  // ===== 大屏：1366×768 笔记本、1280×800 桌面、1024×768 平板横屏 =====
   for (const [w, h] of [
+    [1366, 768],
     [1280, 800],
     [1024, 768],
   ]) {
@@ -281,6 +282,36 @@ async function main() {
     check(`${t} 键盘焦点看得见`, outline.startsWith("solid") || outline.startsWith("auto"), `outline ${outline}`);
     await s.shot(`desktop-${w}-keyboard`);
     if (w === 1280) await s.shot(`desktop-${w}-full`, true);
+
+    // 方向键：在目录里移动并直接选中。宽屏目录两列，上下走 2 格；中等宽度四列，走 4 格
+    const cols = w >= 1200 ? 2 : 4;
+    const nameAt = (i) => s.evaluate(`document.querySelectorAll('.map')[${i}]?.querySelector('.nm').textContent ?? null`);
+    for (const [k, code, to, label] of [
+      ["ArrowDown", 40, 1 + cols, "方向键↓选中下面一张"],
+      ["ArrowUp", 38, 1, "方向键↑回到上面一张"],
+      ["ArrowLeft", 37, 0, "方向键←选中左边一张"],
+      ["ArrowLeft", 37, 0, "到头就停住不乱跳"],
+    ]) {
+      const want = await nameAt(to);
+      await s.key(k, code);
+      info = await s.health();
+      check(`${t} ${label}`, info.heading === want && info.focused === "map", `选中「${info.heading}」，焦点还在目录`);
+    }
+
+    if (w >= 1200) {
+      const lastTrio = await s.evaluate("[...document.querySelectorAll('.comp')].pop().querySelector('.trio-txt').getBoundingClientRect().bottom");
+      check(`${t} 四套开黑阵容的头像和名字首屏全见`, lastTrio <= h, `第四套名字底部 ${lastTrio.toFixed(0)} / ${h}`);
+      const trunc = await s.evaluate("[...document.querySelectorAll('.pick .nm, .pick .cls span')].filter((e) => e.scrollWidth > e.clientWidth).length");
+      check(`${t} 推荐列表的名字和职业不截断`, trunc === 0, `${trunc} 处被截`);
+      await s.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
+      await sleep(250);
+      const stick = await s.evaluate(`(() => { const n = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
+        return { scrollY: window.scrollY, maps: n('.maps'), picks: n('.picks-panel') }; })()`);
+      check(`${t} 往下滚时地图目录和推荐面板吸在顶上`, stick.scrollY > 100 && stick.maps >= 4 && stick.picks >= 10, `滚了 ${stick.scrollY}px，目录顶 ${stick.maps}，推荐顶 ${stick.picks}`);
+      await s.shot(`desktop-${w}-scrolled`);
+      await s.evaluate("window.scrollTo(0, 0)");
+      await sleep(150);
+    }
   }
 
   // ===== 手机竖屏 390×844 =====
@@ -297,11 +328,12 @@ async function main() {
 
   await s.click(".map", 5); // 金库攻防第 2 张：烫手山芋
   info = await s.health();
-  const box = await s.evaluate(`(() => { const r = document.querySelector('.result').getBoundingClientRect();
-    return { top: r.top, pickW: Math.min(...[...document.querySelectorAll('.pick')].map((e) => e.getBoundingClientRect().width)), banW: Math.min(...[...document.querySelectorAll('.ban')].map((e) => e.getBoundingClientRect().width)),
+  const box = await s.evaluate(`(() => { const nav = document.getElementById('jump'), nb = nav.getBoundingClientRect(), r = document.querySelector('.result').getBoundingClientRect();
+    return { navTop: nb.top, navBottom: nb.bottom, navPos: getComputedStyle(nav).position, top: r.top,
+      pickW: Math.min(...[...document.querySelectorAll('.pick')].map((e) => e.getBoundingClientRect().width)), banW: Math.min(...[...document.querySelectorAll('.ban')].map((e) => e.getBoundingClientRect().width)),
       headerShown: getComputedStyle(document.querySelector('.top')).display !== 'none', scrollY: window.scrollY }; })()`);
   check("手机 点地图进入结果页", info.view === "result" && info.heading === "烫手山芋" && info.bans.length === 3 && info.picks.length === 8, `「${info.heading}」，Ban ${info.bans.join(" ")}；拿 ${info.picks.join(" ")}`);
-  check("手机 结果页从顶部开始、不横向滚动", box.top <= 20 && box.scrollY === 0 && !info.hScroll, `面板顶 ${box.top.toFixed(0)}px，页宽 ${info.scrollW}`);
+  check("手机 吸顶导航贴在最上面，结果面板紧随其后、不横向滚动", box.navTop <= 1 && box.navPos === "sticky" && box.top >= box.navBottom && box.top <= box.navBottom + 20 && box.scrollY === 0 && !info.hScroll, `导航 ${box.navTop.toFixed(0)}–${box.navBottom.toFixed(0)}px，面板顶 ${box.top.toFixed(0)}px，页宽 ${info.scrollW}`);
   check("手机 结果页不留标题和筛选条", !box.headerShown);
   check("手机 卡片够大能点能看", box.pickW >= 70 && box.banW >= 90, `拿卡片最小宽 ${box.pickW.toFixed(0)}px，Ban 卡最小宽 ${box.banW.toFixed(0)}px`);
   const phoneFold = await s.evaluate("(() => { const e = document.querySelector('.comp'); return e ? e.getBoundingClientRect().bottom : null; })()");
@@ -312,14 +344,49 @@ async function main() {
   check("手机 不启用玻璃", phoneLayout.glass === "none");
   await s.shot("phone-result");
   await s.shot("phone-result-full", true);
+
+  // 吸顶导航的跳转：点「阵容」「推荐」直接到位，当前段的高亮跟着变（等平滑滚动停稳再量）
+  const settle = async () => {
+    let last = -1;
+    for (let i = 0; i < 20; i++) {
+      await sleep(150);
+      const y = await s.evaluate("window.scrollY");
+      if (y === last) return y;
+      last = y;
+    }
+    return last;
+  };
+  for (const [target, label, sel] of [["sec-comps", "阵容", "#sec-comps"], ["picks-panel", "推荐", "#picks-panel"]]) {
+    await s.click(`.jump-chip[data-target='${target}']`);
+    const y = await settle();
+    // 目标段顶到导航条下方，或者（页面不够长时）整段落进视口
+    const j = await s.evaluate(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(), nb = document.getElementById('jump').getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), navBottom: Math.round(nb.bottom), vh: window.innerHeight,
+        cur: document.querySelector('.jump-chip[aria-current="true"]').dataset.target }; })()`);
+    const inView = j.top >= j.navBottom - 1 && (j.top <= j.navBottom + 20 || j.bottom <= j.vh);
+    check(`手机 点导航「${label}」直接跳到那一段，并高亮`, y > 100 && inView && j.cur === target, `滚到 ${y}px，这一段 ${j.top}–${j.bottom}px，导航底 ${j.navBottom}px，高亮 ${j.cur}`);
+    await s.shot(`phone-jump-${target}`);
+  }
   await s.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
   await sleep(200);
+  const navStill = await s.evaluate("(() => { const r = document.getElementById('jump').getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; })()");
+  check("手机 滚到底，导航还吸在顶上", navStill.top <= 1 && navStill.bottom >= 44, `导航 ${navStill.top.toFixed(0)}–${navStill.bottom.toFixed(0)}px`);
   const phoneBottom = await s.evaluate("[...document.querySelectorAll('.pick')].pop().getBoundingClientRect().bottom");
   check("手机 滚到底能看到全部 8 个推荐", phoneBottom <= 844, `最后一张卡 ${phoneBottom.toFixed(0)} / 844`);
   await s.evaluate("window.scrollTo(0, 0)");
+  await sleep(150);
   await s.click("#back");
   info = await s.health();
   check("手机 点「换一张地图」回到列表", info.view === "maps" && info.mapButtons === 24 && info.focused === "map", `视图 ${info.view}，焦点在 ${info.focused}`);
+
+  // 从列表靠下的位置点进结果页再返回，应该停在原来的位置，而不是弹回顶部
+  await s.evaluate("document.querySelectorAll('.map')[14].scrollIntoView({ block: 'center' })");
+  await sleep(200);
+  const before = await s.evaluate("window.scrollY");
+  await s.click(".map", 14);
+  await s.click("#back");
+  const after = await s.evaluate("({ y: window.scrollY, view: document.body.dataset.view, sel: document.querySelector('.map[aria-pressed=\"true\"] .nm').textContent })");
+  check("手机 回到列表时停在刚才的位置", before > 100 && Math.abs(after.y - before) <= 2 && after.view === "maps" && after.sel === "绿荫球场", `离开前 ${before}px，回来后 ${after.y}px，选中「${after.sel}」`);
   await s.click(".chip[data-mode='bounty']");
   info = await s.health();
   check("手机 筛选「赏金猎人」只剩 4 张", info.mapButtons === 4 && info.heading === "酷热地带", `图 ${info.mapButtons}，「${info.heading}」`);

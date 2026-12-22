@@ -10,13 +10,22 @@
     --bg: #EDF0F4;
     --dot: rgba(21, 23, 28, .11);
     --card: #FFFFFF;
+    --well: #F3F5F9;
     --ink: #15171C;
     --muted: #596070;
+    --faint: #8590A3;
     --line: #D9DEE7;
     --dark: #171A21;
+    --dark-2: #2A2F3A;
+    --on-dark: #A3ADBF;
+    --gold: #FDE68A;
     --ban: #DC2626;
     --good: #15803D;
     --accent: #7E22CE;
+    --accent-soft: #F1E6FD;
+    --r-card: 14px;
+    --r-panel: 22px;
+    --shadow-panel: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
     --font: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
     --num: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", var(--font);
   }
@@ -36,6 +45,7 @@
   button { font: inherit; color: inherit; }
   img { -webkit-user-drag: none; user-select: none; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .jump :focus-visible { outline-color: #fff; }
 
   .wrap { max-width: 1320px; margin: 0 auto; padding: 16px 16px calc(28px + env(safe-area-inset-bottom)); }
 
@@ -54,71 +64,28 @@
   .chip img { width: 20px; height: 20px; object-fit: contain; }
   .chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #fff; }
   .chip:focus-visible { outline-color: var(--c); }
+  .data-date { display: none; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* ---------- 手机结果页的吸顶导航：返回 + 三段跳转 ---------- */
+  .jump { display: none; }
+  .jump .back {
+    display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px 0 8px; border: 0; border-radius: 12px;
+    background: transparent; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .jump .back svg { width: 20px; height: 20px; flex: none; }
+  .jump-chips { margin-left: auto; display: flex; gap: 6px; }
+  .jump-chip {
+    height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .2);
+    color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .12s, color .12s;
+  }
+  .jump-chip[aria-current="true"] { background: #fff; color: var(--accent); }
 
   .app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
   .result, .picks-panel {
-    background: var(--card); border-radius: 22px; overflow: hidden;
-    box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
-  }
-  .data-date { display: none; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
-
-  @media (min-width: 960px) {
-    .wrap { padding: 22px 24px 32px; }
-    .top { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
-    .top h1 { font-size: 26px; white-space: nowrap; }
-    .top .sub { display: none; }
-    .chips { flex: 0 1 auto; justify-content: flex-end; min-width: 0; padding: 0; gap: 6px; }
-    .chip { height: 34px; padding: 0 11px; gap: 5px; font-size: 13px; }
-    .chip img { width: 18px; height: 18px; }
-    /* 中等宽度：左边地图，右边结果在上、推荐在下 */
-    .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 42vw, 520px); gap: 20px; }
-    .maps { grid-column: 1; grid-row: 1 / span 2; }
-    .result { grid-column: 2; grid-row: 1; }
-    .picks-panel { grid-column: 2; grid-row: 2; }
-  }
-  /* 宽屏三栏：地图目录 / 当前地图与开黑阵容 / 单人推荐 */
-  @media (min-width: 1200px) {
-    .app { grid-template-columns: 220px minmax(0, 1fr) 380px; gap: 16px; }
-    .maps { grid-column: 1; grid-row: 1; }
-    .result { grid-column: 2; grid-row: 1; }
-    .picks-panel { grid-column: 3; grid-row: 1; }
-    .data-date { display: inline; }
-
-    /* 液态玻璃只做面板底层：地图、英雄卡和正文保持实色，保证可读性 */
-    .maps, .result, .picks-panel {
-      background: rgba(255, 255, 255, .58);
-      border: 1px solid rgba(255, 255, 255, .9);
-      box-shadow: 0 1px 2px rgba(21, 23, 28, .04), 0 12px 32px rgba(21, 23, 28, .09), inset 0 1px 0 rgba(255, 255, 255, .95);
-      backdrop-filter: blur(18px) saturate(1.18);
-      -webkit-backdrop-filter: blur(18px) saturate(1.18);
-    }
-    .head { background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .72)); }
-    .maps {
-      display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start;
-      padding: 12px; max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain;
-      scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .18) transparent;
-    }
-    .maps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .maps .map .pic { border-width: 2px; border-radius: 10px; }
-    .maps .map .nm { font-size: 11px; }
-    .maps .group-head { font-size: 13px; margin-bottom: 8px; }
-    .maps .group-head img { width: 18px; height: 18px; }
-
-    /* 中栏够宽，Ban 卡恢复横排，省高度 */
-    .ban { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; }
-    .ban .face { flex: none; width: 56px; }
-    .ban .body { width: auto; }
-    .result, .picks-panel { position: sticky; top: 12px; }
-  }
-  @media (max-width: 959px) {
-    /* 手机两屏：地图列表 / 结果（结果 + 推荐） */
-    body[data-view="result"] .top,
-    body[data-view="result"] .maps { display: none; }
-    body[data-view="maps"] .result,
-    body[data-view="maps"] .picks-panel { display: none; }
+    background: var(--card); border-radius: var(--r-panel); overflow: hidden; box-shadow: var(--shadow-panel);
   }
 
-  /* 地图按模式成组；中等宽度和手机上两组并排，宽屏目录是一列模式、组内两列 */
+  /* ---------- 地图目录：按模式成组 ---------- */
   .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 20px 16px; align-content: start; }
   .group-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 15px; font-weight: 800; }
   .group-head::before { content: ""; width: 5px; height: 18px; border-radius: 3px; background: var(--c); }
@@ -127,28 +94,16 @@
   .map { appearance: none; -webkit-appearance: none; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; }
   .map .pic {
     display: block; aspect-ratio: 512 / 779; border-radius: 14px; border: 3px solid transparent;
-    background: #000; overflow: hidden; transition: border-color .12s, transform .12s;
+    background: #000; overflow: hidden; transition: border-color .12s, box-shadow .12s, transform .12s;
   }
   .map .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .map .nm { display: block; margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--muted); transition: color .12s; }
-  .map[aria-pressed="true"] .pic { border-color: var(--c); }
+  .map[aria-pressed="true"] .pic { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 24%, transparent); }
   .map[aria-pressed="true"] .nm { color: var(--c); font-weight: 800; }
   .map:active .pic { transform: scale(.96); }
   .map:focus-visible { outline-color: var(--c); }
 
-  .result {
-    background: var(--card); border-radius: 22px; overflow: hidden;
-    box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
-  }
-  .picks-panel .sec { border-top: 0; }
-
-  .back {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 13px 16px; border: 0;
-    background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer;
-  }
-  .back svg { width: 18px; height: 18px; flex: none; }
-  @media (min-width: 960px) { .back { display: none; } }
-
+  /* ---------- 当前地图 ---------- */
   .head { display: flex; gap: 14px; padding: 12px 16px 14px; background: var(--accent-soft); }
   .head .thumb { flex: none; width: 72px; aspect-ratio: 512 / 779; border-radius: 10px; background: #000; overflow: hidden; }
   .head .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -161,83 +116,237 @@
   .head h2 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -.01em; line-height: 1.15; }
   .head .battles { display: flex; flex-direction: column; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
 
+  /* ---------- 分区：标题左侧一根色条，红 = Ban，黑 = 阵容，绿 = 拿 ---------- */
   .sec { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+  .sec-ban { --sec: var(--ban); }
+  .picks-panel { --sec: var(--good); }
+  .picks-panel .sec { border-top: 0; }
   .sec-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .sec-title { font-size: 17px; font-weight: 900; }
-  .sec-note { font-size: 12px; color: var(--muted); }
-  .sec-ban .sec-title { color: var(--ban); }
+  .sec-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 900; line-height: 1.2; }
+  .sec-title::before { content: ""; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--sec, var(--ink)); }
+  .sec-note { font-size: 12px; line-height: 1.5; color: var(--muted); }
 
+  /* ---------- 该 Ban 谁 ---------- */
   .bans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  /* Ban 卡：头像在上，名字、胜率、出场率在下。窄面板里横排会挤成两行，所以不分宽窄统一竖排 */
   .ban {
-    display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 8px 10px;
-    border-radius: 14px; background: var(--dark); color: #fff;
+    position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 8px 10px;
+    border-radius: var(--r-card); background: var(--dark); color: #fff;
   }
   /* 头像素材大多是 4:3 左右的脸部特写，容器也用 4:3，几乎不用裁 */
-  .ban .face { width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; background: #2A2F3A; overflow: hidden; }
-  .ban .body { min-width: 0; width: 100%; }
-  .ban .nm { font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ban .cls { font-size: 11px; line-height: 1.2; color: #A3ADBF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ban .win { font-family: var(--num); font-size: 18px; font-weight: 700; line-height: 1.1; color: #FDE68A; font-variant-numeric: tabular-nums; }
-  .ban .use { font-size: 11px; line-height: 1.2; color: #A3ADBF; white-space: nowrap; }
-
-  .picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .pick { min-width: 0; padding: 6px 6px 9px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); text-align: center; }
-  .pick .face { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--accent-soft); overflow: hidden; }
   .face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
-  .pick .nm { margin-top: 6px; padding: 0 2px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pick .cls { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 1px; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pick .cls img { flex: none; width: 12px; height: 12px; object-fit: contain; }
-  .pick .win { margin-top: 2px; font-family: var(--num); font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .pick .win.hi { color: var(--good); }
-  .pick .win.lo { color: var(--muted); }
+  .ban .face { width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; background: var(--dark-2); overflow: hidden; }
+  .ban .nm { font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ban .win { font-family: var(--num); font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .ban .use { font-size: 11px; line-height: 1.2; color: var(--on-dark); white-space: nowrap; }
+  /* 序号：Ban 按顺序来，队友禁过的就往下换，所以序号要一眼看到 */
+  .rank {
+    position: absolute; z-index: 1; top: 13px; left: 13px; width: 20px; height: 20px; border-radius: 10px;
+    font-family: var(--num); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .ban .rank { width: 22px; height: 22px; top: 12px; left: 12px; border-radius: 11px; font-size: 13px; line-height: 22px; background: var(--gold); color: var(--dark); box-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+
+  /* ---------- 该拿谁 ---------- */
+  .picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .pick {
+    position: relative; min-width: 0; padding: 6px 3px 9px; border: 1.5px solid var(--line); border-radius: var(--r-card);
+    background: var(--card); text-align: center; transition: border-color .12s;
+  }
+  .pick .face { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--accent-soft); overflow: hidden; }
+  .pick .rank { top: 11px; left: 11px; width: 16px; height: 16px; font-size: 11px; line-height: 16px; background: rgba(23, 26, 33, .7); color: #fff; }
+  .pick .nm { margin-top: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick .nm.long { font-size: 11px; } /* 六个字的名字（艾尔·普里莫）降一号才放得下 */
+  .pick .cls { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 1px; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
+  .pick .cls img, .pill .ci { flex: none; width: 12px; height: 12px; object-fit: contain; }
+  .pick .cls span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .win { font-family: var(--num); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pick .win { margin-top: 2px; font-size: 17px; line-height: 1.1; }
+  .pick .win.hi, .ch .win.hi { color: var(--good); }
+  .pick .win.lo, .ch .win.lo { color: var(--muted); }
+  /* 胜率条：把 50% 到 62% 拉满，名次差一眼能比 */
+  .bar { height: 4px; margin-top: 5px; border-radius: 2px; background: var(--well); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
+  .pick.hi .bar i { background: var(--good); }
+  .pick.lo .bar i { background: var(--muted); }
 
   .face.no-img { display: grid; place-items: center; background: #E5E9F0; }
   .face.no-img img { display: none; }
-  .face.no-img::before { content: attr(data-ch); font-size: 22px; font-weight: 900; color: #8590A3; }
-  .unknown .nm, .unknown .name { color: var(--ban); }
+  .face.no-img::before { content: attr(data-ch); font-size: 22px; font-weight: 900; color: var(--faint); }
+  .unknown .nm, .bad { color: var(--ban); }
 
-  /* 开黑整套拿：职业比赛里反复一起拿的两人核心，加一个最常见的搭档 */
-  .pro-bans { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
-  .comps { display: grid; gap: 6px; }
+  /* ---------- 开黑整套拿：两人核心 + 最常见的搭档 ---------- */
+  .comps { display: grid; gap: 8px; }
   .comp {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
-    padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+    padding: 10px; border: 1.5px solid var(--line); border-radius: var(--r-card); background: var(--card); transition: border-color .12s;
   }
   .comp:first-child {
     border-color: var(--accent);
     background: linear-gradient(135deg, var(--accent-soft), rgba(255, 255, 255, .82));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95);
-  } /* 最常见的那套突出，加一点玻璃高光 */
-  .comp-heroes { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .ch { width: 58px; min-width: 0; text-align: center; }
-  .ch .face { aspect-ratio: 4 / 3; border-radius: 9px; background: #EEF1F5; overflow: hidden; }
-  .comp:first-child .ch .face { background: var(--card); }
-  .ch .nm { margin-top: 3px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ch .win { font-family: var(--num); font-size: 12px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .ch.third .face { background: transparent; border: 1.5px dashed #B8C0CE; } /* 搭档是可换的 */
-  .join { flex: none; width: 18px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
-  .comp-meta { font-size: 12px; line-height: 1.6; color: var(--muted); text-align: right; }
-  .comp-meta b, .pro-bans b, .builds b { color: var(--ink); font-weight: 700; }
+  } /* 最常见的那套突出 */
+  .comp-heroes { flex: none; width: 228px; }
+  .trio, .trio-txt { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; }
+  .trio-txt { margin-top: 3px; }
+  .trio-txt .ch:nth-child(2) { grid-column: 3; }
+  .trio-txt .ch:nth-child(3) { grid-column: 5; }
+  .trio .face { aspect-ratio: 4 / 3; border-radius: 9px; background: var(--well); overflow: hidden; }
+  .comp:first-child .trio .face { background: var(--card); }
+  .trio .face.third { background: transparent; border: 1.5px dashed #B8C0CE; } /* 搭档是可换的 */
+  .trio .face.no-img { background: transparent; }
+  .join { justify-self: center; width: 20px; height: 20px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; color: var(--ink); }
+  .comp:first-child .join { background: rgba(255, 255, 255, .95); border-color: rgba(255, 255, 255, .95); }
+  .ch { min-width: 0; text-align: center; }
+  .ch .nm { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch .win { font-size: 12px; line-height: 1.2; }
+  .comp-meta { min-width: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .comp-meta b, .comps-note b { color: var(--ink); font-weight: 700; }
   .tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; }
-  .builds { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+
+  /* 职业队常禁、常见搭配：药丸比长句好扫 */
+  .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; }
+  .mini-label { font-size: 12px; font-weight: 700; }
+  .mini-label small { margin-left: 4px; font-weight: 500; color: var(--muted); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 3px; border-radius: 999px;
+    background: var(--well); font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.no-img { padding: 0 10px; }
+  .pill img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+  .pill i { font-style: normal; margin: 0 2px; color: var(--faint); }
+  .pill b { font-family: var(--num); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
   .comps-note { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
 
-  @media (max-width: 480px) {
-    .head { gap: 12px; padding: 12px 14px 14px; }
-  }
-
-  .empty { padding: 12px 14px; border-radius: 14px; background: #FFF7ED; border: 1.5px solid #FED7AA; color: #7C2D12; font-size: 13px; line-height: 1.5; }
+  .empty { padding: 12px 14px; border-radius: var(--r-card); background: #FFF7ED; border: 1.5px solid #FED7AA; color: #7C2D12; font-size: 13px; line-height: 1.5; }
+  .sec-ban .empty, .picks-panel .empty { margin-bottom: 10px; }
 
   .foot { margin-top: 20px; max-width: 72ch; font-size: 12px; line-height: 1.65; color: var(--muted); }
+  .foot summary { cursor: pointer; list-style: none; }
+  .foot summary::-webkit-details-marker { display: none; }
+  .foot summary::before { content: "›"; display: inline-block; margin-right: 6px; font-size: 14px; line-height: 1; transition: transform .15s; }
+  .foot details[open] summary::before { transform: rotate(90deg); }
+  .foot p { margin: 8px 0 0; }
   .fatal {
-    margin: 16px; padding: 14px 16px; border-radius: 14px; background: #FEE2E2; color: #7F1D1D;
+    margin: 16px; padding: 14px 16px; border-radius: var(--r-card); background: #FEE2E2; color: #7F1D1D;
     font-size: 14px; line-height: 1.6; white-space: pre-wrap;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .ban, .pick { animation: pop .2s ease-out both; animation-delay: calc(var(--i) * 22ms); }
+    .ban, .pick, .comp { animation: pop .2s ease-out both; animation-delay: calc(var(--i) * 22ms); }
     @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+  }
+
+  /* ================= 手机两屏：地图列表 / 结果（结果 + 推荐） ================= */
+  @media (max-width: 959px) {
+    body[data-view="result"] .top,
+    body[data-view="result"] .maps { display: none; }
+    body[data-view="maps"] .result,
+    body[data-view="maps"] .picks-panel { display: none; }
+    body[data-view="result"] .jump {
+      display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5;
+      height: 50px; margin: -16px -16px 12px; padding: 0 10px 0 4px;
+      background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(0, 0, 0, .08);
+    }
+  }
+
+  /* ================= 中等宽度：左边地图，右边结果在上、推荐在下 ================= */
+  @media (min-width: 960px) {
+    .wrap { padding: 22px 24px 32px; }
+    .top { flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .top h1 { font-size: 26px; white-space: nowrap; }
+    .top .sub { display: none; }
+    .chips { flex: 0 1 auto; justify-content: flex-end; min-width: 0; padding: 0; gap: 6px; }
+    .chip { height: 34px; padding: 0 11px; gap: 5px; font-size: 13px; }
+    .chip img { width: 18px; height: 18px; }
+    .app { grid-template-columns: minmax(0, 1fr) clamp(400px, 42vw, 520px); gap: 20px; }
+    .maps { grid-column: 1; grid-row: 1 / span 2; }
+    .result { grid-column: 2; grid-row: 1; }
+    .picks-panel { grid-column: 2; grid-row: 2; }
+  }
+
+  /* ================= 宽屏三栏：地图目录 / 当前地图与开黑阵容 / 单人推荐 ================= */
+  @media (min-width: 1200px) {
+    .app { grid-template-columns: 216px minmax(0, 1fr) 348px; gap: 16px; }
+    .maps { grid-column: 1; grid-row: 1; }
+    .result { grid-column: 2; grid-row: 1; }
+    .picks-panel { grid-column: 3; grid-row: 1; }
+    .data-date { display: inline; }
+
+    /* 模式色的环境光打在面板后面，玻璃才有东西可透；换个模式，整页的光跟着变 */
+    body::before {
+      content: ""; position: fixed; z-index: -1; left: 50%; top: -160px; width: 1040px; height: 680px; margin-left: -520px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%);
+    }
+    /* 液态玻璃只做面板底层：地图、英雄卡和正文保持实色，保证可读性 */
+    .maps, .result, .picks-panel {
+      position: sticky; top: 12px;
+      background: rgba(255, 255, 255, .62);
+      border: 1px solid rgba(255, 255, 255, .9);
+      box-shadow: 0 1px 2px rgba(21, 23, 28, .04), 0 12px 32px rgba(21, 23, 28, .09), inset 0 1px 0 rgba(255, 255, 255, .95);
+      backdrop-filter: blur(18px) saturate(1.18);
+      -webkit-backdrop-filter: blur(18px) saturate(1.18);
+    }
+    .head { background: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .72)); }
+
+    .maps {
+      grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px;
+      max-height: calc(100vh - 80px); overflow-y: auto; overscroll-behavior: contain;
+      scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .18) transparent;
+    }
+    .maps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .maps .map .pic { border-width: 2px; border-radius: 10px; }
+    .maps .map .nm { font-size: 11px; }
+    .maps .group-head { font-size: 13px; margin-bottom: 8px; }
+    .maps .group-head img { width: 18px; height: 18px; }
+
+    /* 中栏够宽，四套阵容排成两行；头像最大 78px，再大只是白占高度 */
+    .comps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .comp { flex-direction: column; align-items: stretch; gap: 8px; }
+    .comp-heroes { flex: auto; width: auto; }
+    .trio, .trio-txt { grid-template-columns: minmax(0, 78px) 20px minmax(0, 78px) 20px minmax(0, 78px); justify-content: space-between; }
+
+    /* 右栏：单人推荐做成排名列表，名字不截、胜率能比 */
+    .picks { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .pick {
+      display: grid; grid-template-columns: 20px 72px minmax(0, 1fr) auto;
+      grid-template-areas: "rank face nm win" "rank face cls win" "rank face bar bar";
+      align-items: center; gap: 2px 10px; padding: 8px 12px 8px 8px; text-align: left;
+    }
+    .pick .rank { position: static; grid-area: rank; background: var(--well); color: var(--muted); }
+    .pick .face { grid-area: face; }
+    .pick .nm { grid-area: nm; margin-top: 0; padding: 0; font-size: 13px; }
+    .pick .nm.long { font-size: 13px; }
+    .pick .cls { grid-area: cls; justify-content: flex-start; margin-top: 0; }
+    .pick .win { grid-area: win; margin-top: 0; font-size: 20px; text-align: right; }
+    .pick .bar { grid-area: bar; margin-top: 2px; }
+  }
+
+  /* 矮屏（1366×768 这类笔记本）：整体收紧一档，第一屏多露出一行阵容 */
+  @media (min-width: 1200px) and (max-height: 820px) {
+    .head { gap: 12px; padding: 10px 16px; }
+    .head .thumb { width: 48px; }
+    .sec { padding: 12px 16px 14px; }
+    .sec-head { margin-bottom: 8px; }
+    .ban .face { max-height: 112px; }
+    .meta-row { margin-top: 8px; }
+    .pill { height: 26px; }
+    .comps { gap: 6px; }
+    .comp { padding: 8px; }
+    .trio, .trio-txt { grid-template-columns: minmax(0, 66px) 20px minmax(0, 66px) 20px minmax(0, 66px); }
+    .pick { grid-template-columns: 20px 60px minmax(0, 1fr) auto; padding: 5px 12px 5px 8px; }
+  }
+
+  /* 最窄的旧手机：4 列卡片放不下「图标 + 三个字」，去掉职业图标保住文字 */
+  @media (max-width: 359px) {
+    .pick .cls img { display: none; }
+  }
+
+  @media (hover: hover) {
+    .map:hover .pic { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+    .map[aria-pressed="true"]:hover .pic { border-color: var(--c); }
+    .pick:hover, .comp:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+    .chip:not([aria-pressed="true"]):hover { border-color: #B8C0CE; background: #F8FAFC; }
+    .jump-chip:not([aria-current="true"]):hover { background: rgba(255, 255, 255, .32); }
   }
 </style>
 </head>
@@ -249,6 +358,15 @@
     <div class="chips" id="chips" role="group" aria-label="按模式筛选地图"></div>
     <span class="data-date" id="data-date"></span>
   </header>
+
+  <nav class="jump" id="jump" aria-label="结果页导航">
+    <button class="back" id="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>换一张地图</button>
+    <div class="jump-chips">
+      <button class="jump-chip" type="button" data-target="sec-ban" aria-current="true">Ban</button>
+      <button class="jump-chip" type="button" data-target="sec-comps">阵容</button>
+      <button class="jump-chip" type="button" data-target="picks-panel">推荐</button>
+    </div>
+  </nav>
 
   <main class="app" id="app">
     <section class="maps" id="maps" aria-label="排位地图"></section>
@@ -284,7 +402,7 @@
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var chipsEl = $("#chips"), mapsEl = $("#maps"), resultEl = $("#result"), picksEl = $("#picks-panel");
-  var fatalEl = $("#fatal"), footEl = $("#foot");
+  var fatalEl = $("#fatal"), footEl = $("#foot"), jumpEl = $("#jump");
 
   if (!window.BP_DATA || !window.BP_BRAWLERS) {
     fatalEl.hidden = false;
@@ -300,6 +418,7 @@
   var DATA = window.BP_DATA, BRAWLERS = window.BP_BRAWLERS;
   // 职业和职业队阵容是后来加的两个数据文件：缺了页面照常能用，只是不显示这两块
   var CLASSES = (window.BP_CLASSES && window.BP_CLASSES.brawlers) || {};
+  var CLASS_ICONS = (window.BP_CLASSES && window.BP_CLASSES.icons) || {};
   var COMPS = window.BP_COMPS || null;
   // 每个模式一套色：[深色，用于文字和实心块], [浅色，用于底色]。顺序和游戏里模式图标的色相对应
   var MODE_STYLE = {
@@ -312,6 +431,7 @@
   };
   var state = { filter: "all", mapId: null };
   var wide = window.matchMedia("(min-width: 960px)");
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -377,50 +497,62 @@
   // ---------- 结果面板 ----------
   function className(name) { return CLASSES[name] || ""; }
   function isKnown(name) { return !!(BRAWLERS[name] && /^\d+$/.test(BRAWLERS[name].id)); }
-  function toneOf(s) { return s ? (s.win >= 56 ? " hi" : s.win < 50 ? " lo" : "") : ""; }
-  function faceHtml(name) {
+  function portrait(name) { return esc(assetUrl('assets/brawlers/' + BRAWLERS[name].id + '.webp')); }
+  function toneOf(s) { return s ? (s.win >= 56 ? "hi" : s.win < 50 ? "lo" : "") : ""; }
+  function faceHtml(name, extra) {
     return isKnown(name)
-      ? '<div class="face"><img src="' + esc(assetUrl('assets/brawlers/' + BRAWLERS[name].id + '.webp')) + '" alt="" draggable="false"></div>'
-      : '<div class="face no-img" data-ch="' + esc(String(name).charAt(0)) + '"></div>';
+      ? '<div class="face ' + (extra || "") + '"><img src="' + portrait(name) + '" alt="" draggable="false"></div>'
+      : '<div class="face no-img ' + (extra || "") + '" data-ch="' + esc(String(name).charAt(0)) + '"></div>';
   }
+  function winText(s) { return s && typeof s.win === "number" ? s.win.toFixed(1) + "%" : ""; }
 
   function heroHtml(name, stats, idx, kind) {
     var s = stats ? stats[name] : null, cls = className(name);
-    var win = s && typeof s.win === "number" ? s.win.toFixed(1) + "%" : "";
-    var use = s && typeof s.use === "number" ? "出场 " + s.use.toFixed(1) + "%" : "";
-    var unknown = isKnown(name) ? "" : " unknown";
+    var win = winText(s), tone = toneOf(s), unknown = isKnown(name) ? "" : " unknown";
+    var rank = '<span class="rank" aria-hidden="true">' + (idx + 1) + '</span>';
     if (kind === "ban") {
-      return '<div class="ban' + unknown + '" style="--i:' + idx + '">' + faceHtml(name) +
-        '<div class="body"><div class="nm">' + esc(name) + '</div>' +
-        (win ? '<div class="win">' + win + '</div>' : "") + (use ? '<div class="use">' + use + '</div>' : "") + '</div></div>';
+      var use = s && typeof s.use === "number" ? "出场 " + s.use.toFixed(1) + "%" : "";
+      return '<div class="ban' + unknown + '" style="--i:' + idx + '">' + rank + faceHtml(name) +
+        '<div class="nm">' + esc(name) + '</div>' +
+        (win ? '<div class="win">' + win + '</div>' : "") + (use ? '<div class="use">' + use + '</div>' : "") + '</div>';
     }
-    var label = cls ? '<div class="cls">' + (window.BP_CLASSES && window.BP_CLASSES.icons && window.BP_CLASSES.icons[cls] ? '<img src="' + esc(assetUrl(window.BP_CLASSES.icons[cls])) + '" alt="">' : "") + esc(cls) + '</div>' : "";
-    return '<div class="pick' + unknown + '" style="--i:' + idx + '">' + faceHtml(name) +
-      '<div class="nm">' + esc(name) + '</div>' + label +
-      (win ? '<div class="win' + toneOf(s) + '">' + win + '</div>' : "") + '</div>';
+    // 胜率条把 50% 到 62% 拉满；低于 50% 留一小截，表示"比平均还低"
+    var pct = s && typeof s.win === "number" ? Math.max(6, Math.min(100, (s.win - 50) / 12 * 100)) : 0;
+    var label = cls ? '<div class="cls">' + (CLASS_ICONS[cls] ? '<img src="' + esc(assetUrl(CLASS_ICONS[cls])) + '" alt="">' : "") + '<span>' + esc(cls) + '</span></div>' : "";
+    return '<div class="pick ' + tone + unknown + '" style="--i:' + idx + '">' + rank + faceHtml(name) +
+      '<div class="nm' + (name.length >= 6 ? " long" : "") + '">' + esc(name) + '</div>' + label +
+      (win ? '<div class="win ' + tone + '">' + win + '</div>' : "") +
+      '<div class="bar" aria-hidden="true"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>';
   }
   function listHtml(names, stats, kind) {
     return names.map(function (n, i) { return heroHtml(n, stats, i, kind); }).join("");
   }
 
-  // 开黑整套拿里的一套：两人核心 + 最常见的搭档
-  function chipHtml(name, stats, role) {
-    var s = stats ? stats[name] : null;
-    var win = s && typeof s.win === "number" ? '<div class="win' + toneOf(s) + '">' + s.win.toFixed(1) + '%</div>' : "";
-    return '<div class="ch ' + role + (isKnown(name) ? "" : " unknown") + '">' + faceHtml(name) +
-      '<div class="nm">' + esc(name) + '</div>' + win + '</div>';
+  // 一套阵容里的三个人：头像一排，名字和胜率一排，中间用圆点连起来
+  function trioHtml(names, stats) {
+    var faces = "", text = "", join = ["＋", "搭"];
+    names.forEach(function (name, i) {
+      var s = stats ? stats[name] : null, tone = toneOf(s), win = winText(s);
+      var extra = (i === 2 ? "third " : "") + (isKnown(name) ? "" : "unknown ");
+      faces += faceHtml(name, extra) + (i < 2 ? '<span class="join" aria-hidden="true">' + join[i] + '</span>' : "");
+      text += '<div class="ch' + (isKnown(name) ? "" : " unknown") + '"><div class="nm">' + esc(name) + '</div>' +
+        (win ? '<div class="win ' + tone + '">' + win + '</div>' : "") + '</div>';
+    });
+    return '<div class="comp-heroes"><div class="trio">' + faces + '</div><div class="trio-txt">' + text + '</div></div>';
   }
-  function compHtml(c, stats) {
+  function compHtml(c, stats, idx) {
     var source = c.source === "pro" ? "正赛" : "资格赛";
-    return '<div class="comp"><div class="comp-heroes">' +
-      chipHtml(c.core[0], stats, "core") + '<span class="join">＋</span>' + chipHtml(c.core[1], stats, "core") +
-      '<span class="join">搭</span>' + chipHtml(c.third, stats, "third") +
-      '</div><div class="comp-meta"><b>' + source + '</b> · 一起拿过 <b>' + c.coreN + '</b> 次，赢 <b>' + c.coreW + '</b> 次 · 最近 ' + esc(String(c.last).slice(5)) +
+    return '<div class="comp" style="--i:' + (idx + 3) + '">' + trioHtml([c.core[0], c.core[1], c.third], stats) +
+      '<div class="comp-meta"><b>' + source + '</b> · 一起拿过 <b>' + c.coreN + '</b> 次，赢 <b>' + c.coreW + '</b> 次 · 最近 ' + esc(String(c.last).slice(5)) +
       (c.elite > 0 ? '<span class="tag">世界总决赛或 LCQ 用过</span>' : "") + '</div></div>';
   }
+  function classIcon(c) { return CLASS_ICONS[c] ? '<img class="ci" src="' + esc(assetUrl(CLASS_ICONS[c])) + '" alt="">' : ""; }
+  function metaRow(label, pills, cls) {
+    return '<div class="meta-row ' + cls + '"><span class="mini-label">' + label + '<small>含资格赛</small></span>' + pills + '</div>';
+  }
   function compsHtml(map) {
-    var html = '<div class="sec sec-comps"><div class="sec-head"><span class="sec-title">开黑整套拿</span>' +
-      '<span class="sec-note">正赛核心优先，正赛样本不够时用资格赛补。按出现次数排，不是强度榜；头像下面是各自在这张图的排位胜率</span></div>';
+    var html = '<div class="sec sec-comps" id="sec-comps"><div class="sec-head"><h3 class="sec-title">开黑整套拿</h3>' +
+      '<span class="sec-note">职业比赛里一起拿过的次数，不是强度榜；头像下是各自的排位胜率</span></div>';
     if (!COMPS) {
       html += '<div class="empty">职业阵容的数据（comps.js）没加载，这一栏先空着。双击「更新数据.bat」可以重新生成。</div>';
     } else {
@@ -429,16 +561,16 @@
         html += '<div class="empty">职业比赛没打过这张图，没有可参考的阵容。</div>';
       } else {
         if (info.comps && info.comps.length) {
-          html += '<div class="comps">' + info.comps.map(function (c) { return compHtml(c, map.stats); }).join("") + '</div>';
+          html += '<div class="comps">' + info.comps.map(function (c, i) { return compHtml(c, map.stats, i); }).join("") + '</div>';
         } else {
           html += '<div class="empty">职业队在这张图没有反复一起拿的两人核心，这张图的职业比赛太少。</div>';
         }
         if (info.builds && info.builds.length) {
-          html += '<p class="builds">含资格赛，职业队在这张图常见的搭配：' + info.builds.map(function (b) {
-            return '<b>' + b.classes.map(esc).join(" + ") + '</b> ' + b.n + ' 次';
-          }).join("、") + '</p>';
+          html += metaRow("职业队常见搭配", info.builds.map(function (b) {
+            return '<span class="pill no-img">' + b.classes.map(function (c) { return classIcon(c) + esc(c); }).join("<i>＋</i>") + '<b>×' + b.n + '</b></span>';
+          }).join(""), "builds");
         }
-        html += '<p class="comps-note">正赛 ' + (info.proSets || 0) + ' 个 set，含资格赛共 ' + info.sets + ' 个；' + esc(info.from) + ' 到 ' + esc(info.last) + '</p>';
+        html += '<p class="comps-note">正赛 <b>' + (info.proSets || 0) + '</b> 个 set，含资格赛共 <b>' + info.sets + '</b> 个；' + esc(info.from) + ' 到 ' + esc(info.last) + '</p>';
       }
     }
     return html + "</div>";
@@ -459,22 +591,23 @@
       var st = styleOf(map.mode), info = modeInfo(map.mode);
       var bans = Array.isArray(map.ban) ? map.ban : [], picks = Array.isArray(map.pick) ? map.pick : [];
       var pro = COMPS && COMPS.maps[String(map.id)];
-      html += '<button class="back" id="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>换一张地图</button>' +
-        '<div class="head"><div class="thumb"><img src="' + esc(assetUrl(map.image)) + '" alt="" draggable="false"></div>' +
+      html += '<div class="head"><div class="thumb"><img src="' + esc(assetUrl(map.image)) + '" alt="" draggable="false"></div>' +
         '<div class="meta"><span class="mode">' + iconHtml(map.mode, "") + esc(info.name) + '</span>' +
         '<h2>' + esc(map.name) + '</h2>' +
         '<span class="battles"><span>' + (map.battles ? fmt(map.battles) + " 场排位的数据" : "") + '</span>' +
         (map.dataUpdatedAt ? '<span>更新于 ' + esc(map.dataUpdatedAt) + '</span>' : "") + '</span></div></div>';
-      html += '<div class="sec sec-ban"><div class="sec-head"><span class="sec-title">该 Ban 谁</span><span class="sec-note">钻石以上才有 Ban，每人禁 1 个，队友禁过的就往下换</span></div>';
+      html += '<div class="sec sec-ban" id="sec-ban"><div class="sec-head"><h3 class="sec-title">该 Ban 谁</h3><span class="sec-note">钻石以上才有 Ban，每人禁 1 个，队友禁过的就往下换</span></div>';
       html += bans.length ? '<div class="bans">' + listHtml(bans, map.stats, "ban") + "</div>" : '<div class="empty">这张图还没有 Ban 建议，去 data.js 里给它的 ban 数组填上英雄名。</div>';
       if (pro && pro.bans && pro.bans.length) {
-        html += '<p class="pro-bans">含资格赛，职业队在这张图最常禁：' + pro.bans.slice(0, 3).map(function (b) {
-          return '<b>' + esc(b[0]) + '</b> ' + b[1] + ' 次';
-        }).join("、") + '</p>';
+        html += metaRow("职业队最常禁", pro.bans.slice(0, 3).map(function (b) {
+          return '<span class="pill' + (isKnown(b[0]) ? "" : " no-img") + '">' +
+            (isKnown(b[0]) ? '<img src="' + portrait(b[0]) + '" alt="" draggable="false">' : "") +
+            '<span' + (isKnown(b[0]) ? "" : ' class="bad"') + '>' + esc(b[0]) + '</span><b>×' + b[1] + '</b></span>';
+        }).join(""), "pro-bans");
       }
       html += "</div>";
       html += compsHtml(map);
-      pickHtml += '<div class="sec"><div class="sec-head"><span class="sec-title">该拿谁</span><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
+      pickHtml += '<div class="sec"><div class="sec-head"><h3 class="sec-title">该拿谁</h3><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
       if (map.lowSample) pickHtml += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
       pickHtml += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
       pickHtml += "</div>";
@@ -489,6 +622,7 @@
     picksEl.innerHTML = pickHtml;
     resultEl.hidden = !map;
     picksEl.hidden = !map;
+    syncJump();
   }
 
   // ---------- 交互 ----------
@@ -504,10 +638,10 @@
     renderResult();
   });
 
-  mapsEl.addEventListener("click", function (e) {
-    var btn = e.target.closest(".map");
-    if (!btn) return;
-    state.mapId = Number(btn.dataset.id);
+  // 手机：记住列表滚到哪了，从结果页回来还停在那里
+  var listScroll = 0;
+  function selectMap(id) {
+    state.mapId = id;
     syncMaps();
     renderResult();
     if (!wide.matches) {
@@ -516,13 +650,59 @@
       var back = $("#back");
       if (back) back.focus({ preventScroll: true });
     }
-  });
-
-  resultEl.addEventListener("click", function (e) {
-    if (!e.target.closest("#back")) return;
+  }
+  function goBack() {
     document.body.dataset.view = "maps";
+    window.scrollTo(0, listScroll);
+    syncJump();
     var cur = mapsEl.querySelector('.map[aria-pressed="true"]');
     if (cur) cur.focus({ preventScroll: true });
+  }
+  mapsEl.addEventListener("click", function (e) {
+    var btn = e.target.closest(".map");
+    if (!btn) return;
+    if (!wide.matches) listScroll = window.pageYOffset;
+    selectMap(Number(btn.dataset.id));
+  });
+
+  // 键盘：方向键在目录里移动并直接选中，上下按目录当前的列数走
+  mapsEl.addEventListener("keydown", function (e) {
+    var btns = mapsEl.querySelectorAll(".map");
+    var i = Array.prototype.indexOf.call(btns, e.target);
+    if (i < 0) return;
+    var cols = window.matchMedia("(min-width: 1200px)").matches ? 2 : 4;
+    var step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    var j = Math.max(0, Math.min(btns.length - 1, i + step));
+    if (j !== i) { btns[j].focus(); btns[j].click(); }
+  });
+
+  // 手机结果页的吸顶导航：返回、跳到某一段、滚动时标出当前在哪一段
+  var JUMP_TARGETS = ["sec-ban", "sec-comps", "picks-panel"], NAV_OFFSET = 60, ticking = false;
+  function syncJump() {
+    if (wide.matches || document.body.dataset.view !== "result") return;
+    var current = JUMP_TARGETS[0];
+    JUMP_TARGETS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.getBoundingClientRect().top <= NAV_OFFSET + 10) current = id;
+    });
+    // 滚到页面最底时最后一段就算还没顶到导航条，也算当前段
+    if (window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 2) current = JUMP_TARGETS[JUMP_TARGETS.length - 1];
+    jumpEl.querySelectorAll(".jump-chip").forEach(function (c) { c.setAttribute("aria-current", String(c.dataset.target === current)); });
+  }
+  window.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { ticking = false; syncJump(); });
+  }, { passive: true });
+  jumpEl.addEventListener("click", function (e) {
+    if (e.target.closest("#back")) { goBack(); return; }
+    var chip = e.target.closest(".jump-chip");
+    if (!chip) return;
+    var el = document.getElementById(chip.dataset.target), y = 0;
+    if (el && chip.dataset.target !== JUMP_TARGETS[0]) y = el.getBoundingClientRect().top + window.pageYOffset - NAV_OFFSET;
+    window.scrollTo({ top: y, behavior: reduceMotion.matches ? "auto" : "smooth" });
   });
 
   // 头像文件丢了就不显示破图，用名字首字顶上
@@ -532,7 +712,15 @@
     var box = t.parentElement;
     if (!box) return;
     if (box.classList.contains("face")) {
-      var card = box.parentElement, name = card ? card.querySelector(".nm") : null;
+      var comp = box.closest(".comp"), card = comp ? null : box.parentElement, name = null;
+      if (comp) {
+        // 阵容里头像和名字分两排放，按第几个对回去
+        var idx = Array.prototype.indexOf.call(box.parentElement.querySelectorAll(".face"), box);
+        var txt = comp.querySelectorAll(".trio-txt .ch")[idx];
+        name = txt ? txt.querySelector(".nm") : null;
+      } else {
+        name = card.querySelector(".nm");
+      }
       box.classList.add("no-img");
       box.setAttribute("data-ch", name ? name.textContent.charAt(0) : "?");
     } else {
@@ -548,11 +736,13 @@
   renderMaps();
   renderResult();
 
-  var counts = DATA.maps.map(function (m) { return m.battles || 0; }).filter(Boolean);
-  footEl.textContent = DATA.maps.length
-    ? "排位数据来自 " + (DATA.source || "网络统计") + "，" + (DATA.fetchedAt || "") + " 抓取，每张图 " + fmt(Math.min.apply(null, counts)) + " 到 " + fmt(Math.max.apply(null, counts)) + " 场，" + DATA.season + "的 " + DATA.maps.length + " 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。" +
-      (COMPS ? " 开黑整套拿来自 " + COMPS.source + "，" + COMPS.from + " 到 " + COMPS.to + "，共 " + COMPS.sets + " 个 set。职业队的打法靠配合，照搬之前先看看每个人的排位胜率。" : "")
-    : "";
+  if (DATA.maps.length) {
+    var counts = DATA.maps.map(function (m) { return m.battles || 0; }).filter(Boolean);
+    footEl.innerHTML = '<details><summary>数据从哪来、有多准</summary>' +
+      '<p>排位数据来自 ' + esc(DATA.source || "网络统计") + '，' + esc(DATA.fetchedAt || "") + ' 抓取，每张图 ' + fmt(Math.min.apply(null, counts)) + ' 到 ' + fmt(Math.max.apply(null, counts)) + ' 场，' + esc(DATA.season) + '的 ' + DATA.maps.length + ' 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。</p>' +
+      (COMPS ? '<p>开黑整套拿来自 ' + esc(COMPS.source) + '，' + esc(COMPS.from) + ' 到 ' + esc(COMPS.to) + '，共 ' + COMPS.sets + ' 个 set。职业队的打法靠配合，照搬之前先看看每个人的排位胜率。</p>' : "") +
+      '</details>';
+  }
 })();
 </script>
 </body>
