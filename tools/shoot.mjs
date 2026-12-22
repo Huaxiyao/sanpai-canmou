@@ -490,7 +490,7 @@ async function main() {
     check("离线版 图片全部加载", oi.broken.length === 0, `${oi.imageCount} 张，破图 ${oi.broken.length}`);
     check("离线版 24 张图、3 个 Ban、8 个推荐", oi.mapButtons === 24 && oi.bans.length === 3 && oi.picks.length === 8);
     check("离线版 职业标签和阵容都在", oi.classes === 8 && oi.comps >= 0, `职业标签 ${oi.classes}，阵容 ${oi.comps} 套`);
-    const external = await o.evaluate("({ scripts: [...document.scripts].filter((s) => s.src).map((s) => s.src), links: [...document.querySelectorAll('link[href]')].map((l) => l.href) })");
+    const external = await o.evaluate("({ scripts: [...document.scripts].filter((s) => s.src).map((s) => s.src), links: [...document.querySelectorAll('link[href]')].map((l) => l.href).filter((h) => !/^data:/i.test(h)) })");
     check("离线版 没有外部脚本或样式", external.scripts.length === 0 && external.links.length === 0, JSON.stringify(external));
     const httpRequests = o.requests.filter((u) => /^https?:/i.test(u));
     check("离线版 没有 http(s) 请求", httpRequests.length === 0, httpRequests.slice(0, 3).join(" | "));

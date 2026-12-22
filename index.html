@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%237E22CE'/%3E%3Ctext%20x='32'%20y='45'%20font-size='38'%20font-family='system-ui,sans-serif'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3E%E4%B8%89%3C/text%3E%3C/svg%3E">
 <title>三排参谋 · 荒野乱斗排位 BP 速查</title>
 <style>
   :root {
@@ -795,6 +796,17 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && dateEl && dateEl.open) { dateEl.open = false; dateEl.querySelector("summary").focus(); }
   });
+
+  // 网页版：首屏画完后在后台把所有英雄头像拉一遍，之后切图不用等网络。离线单文件和本地打开是即时的，不用预热
+  if (/^https?:$/.test(location.protocol) && !Object.keys(window.BP_ASSETS || {}).length) {
+    var warm = function () {
+      Object.keys(BRAWLERS).forEach(function (name) {
+        var id = BRAWLERS[name].id;
+        if (/^\d+$/.test(id)) { var im = new Image(); im.src = assetUrl("assets/brawlers/" + id + ".webp"); }
+      });
+    };
+    if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
+  }
 })();
 </script>
 </body>
