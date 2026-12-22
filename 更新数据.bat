@@ -14,8 +14,11 @@ node tools\fetch-data.mjs
 if errorlevel 1 goto :failed
 node tools\fetch-comps.mjs
 if errorlevel 1 goto :failed
+node tools\build-offline.mjs
+if errorlevel 1 goto :failed
 echo.
-echo Done. Ranked stats, classes and pro comps are up to date.
+echo Done. Ranked stats, classes, pro comps and the offline HTML are up to date.
+echo Send the HTML in the dist folder to your phone or tablet.
 echo.
 pause
 exit /b 0
