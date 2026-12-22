@@ -96,7 +96,11 @@
     background: var(--card); border-radius: 22px; overflow: hidden;
     box-shadow: 0 1px 2px rgba(21, 23, 28, .06), 0 10px 30px rgba(21, 23, 28, .10);
   }
-  @media (min-width: 960px) { .result { position: sticky; top: 16px; } }
+  /* 宽屏下面板固定在旁边，内容比屏幕高时在面板里滚，地图列表始终留着 */
+  @media (min-width: 960px) {
+    .result { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(21, 23, 28, .22) transparent; }
+    .head { position: sticky; top: 0; z-index: 1; }
+  }
 
   .back {
     display: flex; align-items: center; gap: 8px; width: 100%; padding: 13px 16px; border: 0;
@@ -133,6 +137,7 @@
   .ban .face { width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; background: #2A2F3A; overflow: hidden; }
   .ban .body { min-width: 0; width: 100%; }
   .ban .nm { font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ban .cls { font-size: 11px; line-height: 1.2; color: #A3ADBF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ban .win { font-family: var(--num); font-size: 18px; font-weight: 700; line-height: 1.1; color: #FDE68A; font-variant-numeric: tabular-nums; }
   .ban .use { font-size: 11px; line-height: 1.2; color: #A3ADBF; white-space: nowrap; }
 
@@ -141,7 +146,9 @@
   .pick .face { aspect-ratio: 4 / 3; border-radius: 10px; background: var(--accent-soft); overflow: hidden; }
   .face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
   .pick .nm { margin-top: 6px; padding: 0 2px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pick .win { margin-top: 3px; font-family: var(--num); font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .pick .cls { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 1px; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick .cls img { flex: none; width: 12px; height: 12px; object-fit: contain; }
+  .pick .win { margin-top: 2px; font-family: var(--num); font-size: 17px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .pick .win.hi { color: var(--good); }
   .pick .win.lo { color: var(--muted); }
 
@@ -149,6 +156,28 @@
   .face.no-img img { display: none; }
   .face.no-img::before { content: attr(data-ch); font-size: 22px; font-weight: 900; color: #8590A3; }
   .unknown .nm, .unknown .name { color: var(--ban); }
+
+  /* 开黑整套拿：职业比赛里反复一起拿的两人核心，加一个最常见的搭档 */
+  .pro-bans { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .comps { display: grid; gap: 6px; }
+  .comp {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+    padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card);
+  }
+  .comp:first-child { border-color: var(--accent); background: var(--accent-soft); } /* 最常见的那套突出 */
+  .comp-heroes { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .ch { width: 58px; min-width: 0; text-align: center; }
+  .ch .face { aspect-ratio: 4 / 3; border-radius: 9px; background: #EEF1F5; overflow: hidden; }
+  .comp:first-child .ch .face { background: var(--card); }
+  .ch .nm { margin-top: 3px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch .win { font-family: var(--num); font-size: 12px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .ch.third .face { background: transparent; border: 1.5px dashed #B8C0CE; } /* 搭档是可换的 */
+  .join { flex: none; width: 18px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .comp-meta { font-size: 12px; line-height: 1.6; color: var(--muted); text-align: right; }
+  .comp-meta b, .pro-bans b, .builds b { color: var(--ink); font-weight: 700; }
+  .tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .builds { margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .comps-note { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
 
   @media (max-width: 480px) {
     .head { gap: 12px; padding: 12px 14px 14px; }
@@ -200,6 +229,8 @@
 </script>
 <script src="brawlers.js"></script>
 <script src="data.js"></script>
+<script src="classes.js"></script>
+<script src="comps.js"></script>
 <script>
 (function () {
   "use strict";
@@ -219,6 +250,9 @@
   }
 
   var DATA = window.BP_DATA, BRAWLERS = window.BP_BRAWLERS;
+  // 职业和职业队阵容是后来加的两个数据文件：缺了页面照常能用，只是不显示这两块
+  var CLASSES = (window.BP_CLASSES && window.BP_CLASSES.brawlers) || {};
+  var COMPS = window.BP_COMPS || null;
   // 每个模式一套色：[深色，用于文字和实心块], [浅色，用于底色]。顺序和游戏里模式图标的色相对应
   var MODE_STYLE = {
     gem_grab:   ["#7E22CE", "#F1E6FD"],
@@ -292,25 +326,73 @@
   }
 
   // ---------- 结果面板 ----------
-  function heroHtml(name, stats, idx, kind) {
-    var b = BRAWLERS[name], s = stats ? stats[name] : null;
-    var known = !!(b && /^\d+$/.test(b.id));
-    var face = known
-      ? '<div class="face"><img src="assets/brawlers/' + b.id + '.webp" alt="" draggable="false"></div>'
+  function className(name) { return CLASSES[name] || ""; }
+  function isKnown(name) { return !!(BRAWLERS[name] && /^\d+$/.test(BRAWLERS[name].id)); }
+  function toneOf(s) { return s ? (s.win >= 56 ? " hi" : s.win < 50 ? " lo" : "") : ""; }
+  function faceHtml(name) {
+    return isKnown(name)
+      ? '<div class="face"><img src="assets/brawlers/' + BRAWLERS[name].id + '.webp" alt="" draggable="false"></div>'
       : '<div class="face no-img" data-ch="' + esc(String(name).charAt(0)) + '"></div>';
+  }
+
+  function heroHtml(name, stats, idx, kind) {
+    var s = stats ? stats[name] : null, cls = className(name);
     var win = s && typeof s.win === "number" ? s.win.toFixed(1) + "%" : "";
     var use = s && typeof s.use === "number" ? "出场 " + s.use.toFixed(1) + "%" : "";
-    var tone = s ? (s.win >= 56 ? " hi" : s.win < 50 ? " lo" : "") : "";
+    var unknown = isKnown(name) ? "" : " unknown";
     if (kind === "ban") {
-      return '<div class="ban' + (known ? "" : " unknown") + '" style="--i:' + idx + '">' + face +
+      return '<div class="ban' + unknown + '" style="--i:' + idx + '">' + faceHtml(name) +
         '<div class="body"><div class="nm">' + esc(name) + '</div>' +
         (win ? '<div class="win">' + win + '</div>' : "") + (use ? '<div class="use">' + use + '</div>' : "") + '</div></div>';
     }
-    return '<div class="pick' + (known ? "" : " unknown") + '" style="--i:' + idx + '">' + face +
-      '<div class="nm">' + esc(name) + '</div>' + (win ? '<div class="win' + tone + '">' + win + '</div>' : "") + '</div>';
+    var label = cls ? '<div class="cls">' + (window.BP_CLASSES && window.BP_CLASSES.icons && window.BP_CLASSES.icons[cls] ? '<img src="' + esc(window.BP_CLASSES.icons[cls]) + '" alt="">' : "") + esc(cls) + '</div>' : "";
+    return '<div class="pick' + unknown + '" style="--i:' + idx + '">' + faceHtml(name) +
+      '<div class="nm">' + esc(name) + '</div>' + label +
+      (win ? '<div class="win' + toneOf(s) + '">' + win + '</div>' : "") + '</div>';
   }
   function listHtml(names, stats, kind) {
     return names.map(function (n, i) { return heroHtml(n, stats, i, kind); }).join("");
+  }
+
+  // 开黑整套拿里的一套：两人核心 + 最常见的搭档
+  function chipHtml(name, stats, role) {
+    var s = stats ? stats[name] : null;
+    var win = s && typeof s.win === "number" ? '<div class="win' + toneOf(s) + '">' + s.win.toFixed(1) + '%</div>' : "";
+    return '<div class="ch ' + role + (isKnown(name) ? "" : " unknown") + '">' + faceHtml(name) +
+      '<div class="nm">' + esc(name) + '</div>' + win + '</div>';
+  }
+  function compHtml(c, stats) {
+    var source = c.source === "pro" ? "正赛" : "资格赛";
+    return '<div class="comp"><div class="comp-heroes">' +
+      chipHtml(c.core[0], stats, "core") + '<span class="join">＋</span>' + chipHtml(c.core[1], stats, "core") +
+      '<span class="join">搭</span>' + chipHtml(c.third, stats, "third") +
+      '</div><div class="comp-meta"><b>' + source + '</b> · 一起拿过 <b>' + c.coreN + '</b> 次，赢 <b>' + c.coreW + '</b> 次 · 最近 ' + esc(String(c.last).slice(5)) +
+      (c.elite > 0 ? '<span class="tag">世界总决赛或 LCQ 用过</span>' : "") + '</div></div>';
+  }
+  function compsHtml(map) {
+    var html = '<div class="sec sec-comps"><div class="sec-head"><span class="sec-title">开黑整套拿</span>' +
+      '<span class="sec-note">正赛核心优先，正赛样本不够时用资格赛补。按出现次数排，不是强度榜；头像下面是各自在这张图的排位胜率</span></div>';
+    if (!COMPS) {
+      html += '<div class="empty">职业阵容的数据（comps.js）没加载，这一栏先空着。双击「更新数据.bat」可以重新生成。</div>';
+    } else {
+      var info = map && COMPS.maps[String(map.id)];
+      if (!info) {
+        html += '<div class="empty">职业比赛没打过这张图，没有可参考的阵容。</div>';
+      } else {
+        if (info.comps && info.comps.length) {
+          html += '<div class="comps">' + info.comps.map(function (c) { return compHtml(c, map.stats); }).join("") + '</div>';
+        } else {
+          html += '<div class="empty">职业队在这张图没有反复一起拿的两人核心，这张图的职业比赛太少。</div>';
+        }
+        if (info.builds && info.builds.length) {
+          html += '<p class="builds">含资格赛，职业队在这张图常见的搭配：' + info.builds.map(function (b) {
+            return '<b>' + b.classes.map(esc).join(" + ") + '</b> ' + b.n + ' 次';
+          }).join("、") + '</p>';
+        }
+        html += '<p class="comps-note">正赛 ' + (info.proSets || 0) + ' 个 set，含资格赛共 ' + info.sets + ' 个；' + esc(info.from) + ' 到 ' + esc(info.last) + '</p>';
+      }
+    }
+    return html + "</div>";
   }
 
   // 只改选中标记、不重建节点，这样键盘焦点不会丢
@@ -327,6 +409,7 @@
     if (map) {
       var st = styleOf(map.mode), info = modeInfo(map.mode);
       var bans = Array.isArray(map.ban) ? map.ban : [], picks = Array.isArray(map.pick) ? map.pick : [];
+      var pro = COMPS && COMPS.maps[String(map.id)];
       html += '<button class="back" id="back" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>换一张地图</button>' +
         '<div class="head"><div class="thumb"><img src="' + esc(map.image) + '" alt="" draggable="false"></div>' +
         '<div class="meta"><span class="mode">' + iconHtml(map.mode, "") + esc(info.name) + '</span>' +
@@ -335,7 +418,13 @@
         (map.dataUpdatedAt ? '<span>更新于 ' + esc(map.dataUpdatedAt) + '</span>' : "") + '</span></div></div>';
       html += '<div class="sec sec-ban"><div class="sec-head"><span class="sec-title">该 Ban 谁</span><span class="sec-note">钻石以上才有 Ban，每人禁 1 个，队友禁过的就往下换</span></div>';
       html += bans.length ? '<div class="bans">' + listHtml(bans, map.stats, "ban") + "</div>" : '<div class="empty">这张图还没有 Ban 建议，去 data.js 里给它的 ban 数组填上英雄名。</div>';
+      if (pro && pro.bans && pro.bans.length) {
+        html += '<p class="pro-bans">含资格赛，职业队在这张图最常禁：' + pro.bans.slice(0, 3).map(function (b) {
+          return '<b>' + esc(b[0]) + '</b> ' + b[1] + ' 次';
+        }).join("、") + '</p>';
+      }
       html += "</div>";
+      html += compsHtml(map);
       html += '<div class="sec"><div class="sec-head"><span class="sec-title">该拿谁</span><span class="sec-note">按这张图的胜率从高到低排，从你会玩的里面挑</span></div>';
       if (map.lowSample) html += '<div class="empty">这张图的样本比较少，推荐仅供参考。</div>';
       html += picks.length ? '<div class="picks">' + listHtml(picks, map.stats, "pick") + "</div>" : '<div class="empty">这张图还没有推荐，去 data.js 里给它的 pick 数组填上英雄名。</div>';
@@ -407,7 +496,8 @@
 
   var counts = DATA.maps.map(function (m) { return m.battles || 0; }).filter(Boolean);
   footEl.textContent = DATA.maps.length
-    ? "数据来自 " + (DATA.source || "网络统计") + "，" + (DATA.fetchedAt || "") + " 抓取，每张图 " + fmt(Math.min.apply(null, counts)) + " 到 " + fmt(Math.max.apply(null, counts)) + " 场，" + DATA.season + "的 " + DATA.maps.length + " 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。"
+    ? "排位数据来自 " + (DATA.source || "网络统计") + "，" + (DATA.fetchedAt || "") + " 抓取，每张图 " + fmt(Math.min.apply(null, counts)) + " 到 " + fmt(Math.max.apply(null, counts)) + " 场，" + DATA.season + "的 " + DATA.maps.length + " 张排位地图。这是所有段位混在一起的数，和你所在的段位可能有出入，觉得不准就在 data.js 里改。" +
+      (COMPS ? " 开黑整套拿来自 " + COMPS.source + "，" + COMPS.from + " 到 " + COMPS.to + "，共 " + COMPS.sets + " 个 set。职业队的打法靠配合，照搬之前先看看每个人的排位胜率。" : "")
     : "";
 })();
 </script>
