@@ -1,5 +1,15 @@
 # 三排参谋
 
+<p align="center">
+  <a href="https://huaxiyao.github.io/sanpai-canmou/">
+    <img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-2EA44F?logo=githubpages&logoColor=white" alt="Live Demo" />
+  </a>
+  <img src="https://img.shields.io/badge/Offline-Supported-0F5C57" alt="Offline Supported" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-orange" alt="License: MIT" />
+  </a>
+</p>
+
 荒野乱斗排位 BP 速查：点这张图，看该 Ban 谁、该拿谁；开黑还能直接拿一套职业比赛里常见的阵容。电脑三栏、手机两屏，有网页版，也有不联网的离线单文件。
 
 网页版：**https://huaxiyao.github.io/sanpai-canmou/**
